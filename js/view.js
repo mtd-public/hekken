@@ -4,7 +4,7 @@ import { Rig } from './rig.js';
 import { FX, tl, warmUp } from './fx.js';
 import { makeStage } from './arenas.js';
 import { drop } from './kit.js';
-import { UltScene, holdings } from './ultfx.js';
+import { UltScene, Hush, holdings } from './ultfx.js';
 import { STANCES, P, LOOPS, OFF as F, POSE_LEN, mk, mirror, lerpPose, sample, strikeFrame, animEnd, gait } from './pose.js';
 const V = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), PI = Math.PI, TAU = PI * 2;
 const near = (a, ref) => a + Math.round((ref - a) / TAU) * TAU;
@@ -79,7 +79,7 @@ export class FighterView {
   }
   tick(f, m) {
     this.time += 1 / 60; if (f.state === 'frozen') this.time -= 1 / 60 - (f.stun - f.f < 24 ? 1 / 60 : 0);
-    const c = f.tr && m.cine, act = c && this.act(f, c), sig = act ? act[1] : f.state + (f.move ? f.move.id : '') + (f.state === 'hit' ? f.hitKind + (f.f <= 1 ? m.t : '') : '');
+    this.tr = f.tr; const c = f.tr && m.cine, act = c && this.act(f, c), sig = act ? act[1] : f.state + (f.move ? f.move.id : '') + (f.state === 'hit' ? f.hitKind + (f.f <= 1 ? m.t : '') : '');
     if (f.yawSnap) { this.cur[F.spin] += f.yawSnap; f.yawSnap = 0; }
     if (f.overSnap) { this.cur[F.flip] -= PI; this.cur[F.roll] += PI; f.overSnap = 0; }
     if (sig !== this.sig || (f.state === 'attack' && f.mf < this.lmf)) { this.sig = sig; this.from.set(this.cur); this.bt = 0; this.bl = act ? act[0] : this.inUlt ? 1 : BLEND[f.state] || 5; } this.lmf = f.mf; this.inUlt = !!act; if (!act) this.scn = '';
@@ -110,7 +110,7 @@ FighterView.prototype.hold = function (s) {
 export class Director {
   constructor(screen, audio) { this.screen = screen; this.audio = audio; this.scene = null; this.shake = 0; this.pos = new V(0, 1.6, 6); this.look = new V(0, 1, 0); this.mid = new V(); this.flash = 0; this.slow = 1; this.views = []; this.tape = []; this.t = 0; this.rumble = () => {}; }
   load(match) {
-    this.unload(); this.vd = null; warmUp(match.f.map((f) => f.id)); const id = match.stage.id; if (this.last && this.last !== id) drop(this.last); this.last = id; const s = this.scene = new THREE.Scene(); this.stage = makeStage(id, match.f.map((f) => f.id)); s.add(this.stage.g); s.fog = this.stage.fog; s.background = new THREE.Color(this.stage.bg); s.userData = { wet: this.stage.wet, bloom: this.stage.bloom, tint: this.stage.tint }; this.fx = new FX(s); this.match = match;
+    this.unload(); this.vd = null; warmUp(match.f.map((f) => f.id)); const id = match.stage.id; if (this.last && this.last !== id) drop(this.last); this.last = id; const s = this.scene = new THREE.Scene(); this.stage = makeStage(id, match.f.map((f) => f.id)); s.add(this.stage.g); s.fog = this.stage.fog; s.background = new THREE.Color(this.stage.bg); s.userData = { wet: this.stage.wet, bloom: this.stage.bloom, tint: this.stage.tint }; this.fx = new FX(s); this.hush = new Hush(s); this.match = match;
     this.cine = null; this.views = match.f.map((f, i) => { const v = new FighterView(s, f, i === 1 && match.f[0].id === match.f[1].id); v.lightDir = this.stage.shadow; return v; }); s.userData.rigs = [...this.views.map((v) => v.rig), ...this.stage.rigs]; this.tape = []; this.replay = null; this.snap = true; this.ults = {};
     if (!match.demo) { for (const f of match.f) this.ults[f.id] ||= new UltScene(f.id, this); const r = this.screen.r; if (r.compile) { r.compile(s, this.screen.cam); for (const u of Object.values(this.ults)) for (const t of new Set([u.sky, u.ground, ...u.signs.map((q) => q.material.map)])) if (t && t.image) r.initTexture(t); } }
   }
@@ -120,7 +120,7 @@ export class Director {
     const m = this.match, [a, b] = this.views, fx = this.fx; this.t += 1 / 60;
     m.f.forEach((f, i) => this.views[i].tick(f, m));
     for (const e of m.ev) this.event(e);
-    if (m.cine && this.cine) { this.cine.step(m.cine); this.fx.trail(0, null); this.fx.trail(1, null); this.fx.syncProj([], null, this.t); this.cineCam(m.cine); this.finishTick(); return; }
+    if (m.cine && this.cine) { this.hush.off(); this.cineCam(m.cine); this.cine.step(m.cine); this.fx.trail(0, null); this.fx.trail(1, null); this.fx.syncProj([], null, this.t); this.finishTick(); return; }
     // attached effects
     m.f.forEach((f, i) => this.attach(f, this.views[i], m));
     fx.syncProj(m.proj, (i) => this.views[i].rig.pts.mouth, this.t);
@@ -211,9 +211,8 @@ export class Director {
     if (m.sup && !replay) { // nose to nose with somebody who has made up their mind
       const q = f[m.sup.i], v = this.views[m.sup.i], P = v.rig.pts, u = 1 - m.sup.n / m.sup.len, sg = Math.sin(m.camA - q.yaw) >= 0 ? 1 : -1; mid.set(P.head.x * 0.7 + P.chest.x * 0.3, 0, P.head.z * 0.7 + P.chest.z * 0.3); A0 = q.yaw + sg * (0.86 - u * 0.24); dist = (port ? 2.6 : 1.9 - u * 0.25) * (0.55 + 0.45 * v.sz); h = P.head.y * 0.8 + 0.06; ly = P.head.y * (port ? 0.8 : 0.96); k = this.supN++ ? 0.4 : 1; this.wasSup = 1;
     } else if (this.wasSup) { this.wasSup = 0; k = 1; }
-    this.scene.userData.sup = m.sup ? 1 : 0;
     this.mid.copy(mid); const tp = new V(mid.x + Math.cos(A0) * dist, h, mid.z + Math.sin(A0) * dist), tl2 = new V(mid.x, ly, mid.z); if (this.snap) { k = 1; this.snap = false; }
-    this.pos.lerp(tp, k); this.look.lerp(tl2, Math.min(1, k * 1.5)); this.apply();
+    this.pos.lerp(tp, k); this.look.lerp(tl2, Math.min(1, k * 1.5)); this.apply(); if (m.sup && !replay) this.hush.at(this.look, dist, this.supN, this.pos); else this.hush.off();
   }
   // the camera script of an Ultimate EX, in the scene's own frame
   cineCam(q) {

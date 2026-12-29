@@ -1,6 +1,6 @@
 // Headless checks of the fight engine: node --test tests/
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Match } from '../js/sim.js'; import { CPU } from '../js/ai.js'; import { ROSTER, STAGES, BTN, BASE, KENNEL, BAR, METER } from '../js/data.js'; import { ULTS } from '../js/ults.js'; import { judge } from '../js/judge.js'; import { TASKS, GOAL, freed } from '../js/unlock.js'; import { A, POSE_LEN, strikeFrame } from '../js/pose.js';
+import { Match } from '../js/sim.js'; import { CPU } from '../js/ai.js'; import { ROSTER, STAGES, BTN, BASE, KENNEL, BAR, METER } from '../js/data.js'; import { ULTS, track, SELF, RIVAL } from '../js/ults.js'; import { judge } from '../js/judge.js'; import { TASKS, GOAL, freed } from '../js/unlock.js'; import { A, POSE_LEN, strikeFrame } from '../js/pose.js';
 const N = { rel: true, f: 0, v: 0, b: 0 }, inp = (o) => ({ ...N, ...o });
 const start = (p1 = 'kazoomi', p2 = 'pawl', stage = 'garden', o = {}) => { const m = new Match({ p1, p2, stage, ...o }); while (m.phase !== 'fight') m.step(N, N); return m; };
 const place = (m, d) => { m.f[0].x = -d / 2; m.f[1].x = d / 2; m.f[0].z = m.f[1].z = 0; };
@@ -49,6 +49,17 @@ test('every fighter has normal specials, EX versions of them, and one Ultimate E
     for (const k in DIRS) { assert.ok(c.table[k].name, `${c.id} ${k}`); assert.ok(!c.table[k].ex); const x = c.table['x' + k]; assert.ok(x.ex && /^EX /.test(x.name) && x.name !== c.table[k].name, `${c.id} x${k}`); assert.ok(A[x.anim], `${c.id} x${k} anim`); }
     assert.equal(c.specialHelp.length, 3); assert.equal(c.exHelp.length, 3); assert.ok(c.table.UL.ult && c.ult.name && c.ult.help && ULTS[c.id], c.id); assert.ok(ULTS[c.id].hits.length >= 2 && ULTS[c.id].len > 150);
   }
+});
+test('Ultimate EX scenes: nobody shrinks, tips over or turns before it is time', () => {
+  for (const id in ULTS) {
+    const U = ULTS[id], first = U.hits[0][0], p0 = track(U.v, 0, RIVAL), a0 = track(U.a, 0, SELF);
+    const lean = id === 'dachshund' ? 54 : first - 26; // the coils tip their rival back early, on purpose
+    for (let t = 0; t <= first - 26; t++) { const p = track(U.v, t, RIVAL); assert.ok(p.sy === 1 && p.s === 1 && (t > lean || Math.abs(p.flip - p0.flip) < 0.05), `${id} rival at ${t}`); }
+    // a value may move for as long as it likes, but never from the first frame because someone forgot to hold it
+    for (const [list, base] of [[U.a, SELF], [U.v, RIVAL]]) for (const k of ['yaw', 'flip', 'sy', 's']) { const own = list.filter(([, o]) => k in o); if (own.length && own[0][0] > 30 && own[0][2] !== 'cut' && own[0][1][k] !== base[k]) assert.fail(`${id}: ${k} drifts from 0 to ${own[0][0]}`); }
+    assert.equal(a0.yaw, 0, id);
+  }
+  for (let t = 0; t <= ULTS.pawl.len; t++) assert.ok([0, Math.PI].includes(track(ULTS.pawl.a, t, SELF).yaw) || t === 76 || t === 77, 'the motorbike points where it drives');
 });
 test('EX costs one bar, does nothing extra without it, and lands from some range', () => {
   for (const c of ROSTER) for (const k in DIRS) {
