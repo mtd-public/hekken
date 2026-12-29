@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf-8><title>Hekken model gallery (dev)</title><body style="margin:0;background:#556">
+<script type="module">
+import * as THREE from '../vendor/three.min.js';
+THREE.ColorManagement.enabled=false;
+import { Rig } from '../js/rig.js'; import { STANCES, A, P, LOOPS, mk, lerpPose, POSE_LEN } from '../js/pose.js'; import { shared } from '../js/tex.js';
+const q=new URLSearchParams(location.search), W=innerWidth, H=innerHeight;
+const r=new THREE.WebGLRenderer({antialias:true,stencil:true,preserveDrawingBuffer:true}); r.outputColorSpace=THREE.LinearSRGBColorSpace; r.setSize(W,H); document.body.append(r.domElement);
+shared.snap.value=0;
+const S=new THREE.Scene(); S.background=new THREE.Color(0x6a7688);
+S.add(new THREE.AmbientLight(0xffffff,1.7)); const d=new THREE.DirectionalLight(0xfff0dd,2.4); d.position.set(3,5,6); S.add(d); const d2=new THREE.DirectionalLight(0x88aaff,.9); d2.position.set(-4,2,-5); S.add(d2);
+const ids=(q.get('c')||'kazoomi,pawl,subwoofer,scorpooch,woof,swe').split(',');
+const st={kazoomi:'tekken',pawl:'karate',subwoofer:'ninja',scorpooch:'low',woof:'wrestler',swe:'hunch'};
+const mode=q.get('m')||'turn'; const cells=[];
+if(mode==='turn') for(const id of ids) for(const a of [0,-.9,2.4]) cells.push([id,mk(STANCES[st[id]]),a]);
+if(mode==='head') for(const id of ids) for(const a of [-.5,-1.4]) cells.push([id,mk(STANCES[st[id]],{hd:[0,0,0],hr:[0,0,0],ch:[0,0,0]}),a]);
+if(mode==='pose') for(const k of (q.get('p')||Object.keys(P).join(',')).split(',')) cells.push([ids[0],mk(STANCES[st[ids[0]]],P[k]),0,k]);
+if(mode==='anim') for(const k of (q.get('p')||Object.keys(A).join(',')).split(',')) { const n=(+q.get('k')||0); const list=A[k]; let best=n?list[n]:list.find(x=>x[2]==='out'||x[2]==='in')||list[1]; const base=mk(STANCES[st[ids[0]]]); cells.push([ids[0],mk(base,best[1]||{}),0,k]); }
+if(mode==='loop') for(const k in LOOPS){ const id={win_kaz:'kazoomi',win_pawl:'pawl',win_sub:'subwoofer',win_scorp:'scorpooch',win_woof:'woof',win_swe:'swe',dizzy:'woof'}[k]; cells.push([id,mk(STANCES[st[id]],LOOPS[k](.4)),-.7,k]); }
+const cols=+q.get('cols')||Math.ceil(Math.sqrt(cells.length*W/H*.62)), rows=Math.ceil(cells.length/cols);
+const cam=new THREE.OrthographicCamera(); const cw=2.2*(+q.get('z')||1), ch=2.3*(+q.get('z')||1);
+cam.left=0;cam.right=cols*cw;cam.top=0;cam.bottom=-rows*ch;cam.near=-20;cam.far=40;cam.updateProjectionMatrix(); cam.rotation.x=-.12; cam.updateMatrixWorld();
+cells.forEach(([id,p,a,label],i)=>{ const g=new Rig(id,{shadow:false}); g.showKeyboard=label==='keyboard'||label==='undo'; g.showDuck=label==='duck'; g.hairMax=1.6; const x=(i%cols+.5)*cw, y=-(Math.floor(i/cols)+1)*ch+.18*ch; g.root.position.set(x,y+(mode==='head'?-1.75:0),0); g.root.rotation.y=a; if(mode==='head'){ g.root.scale.setScalar(1.6);} S.add(g.root); g.apply(p,{time:.3});
+ if(label){const e=document.createElement('div');e.textContent=label;e.style.cssText=`position:absolute;font:bold 13px sans-serif;color:#fff;left:${(i%cols)*W/cols+6}px;top:${Math.floor(i/cols)*H/rows+4}px`;document.body.append(e);} });
+r.render(S,cam); document.title='ready';
+</script>
