@@ -26,7 +26,7 @@ export class Rig {
       o.updateMatrix(); bind[k] = o.matrix.clone(); inv.push(bind[k].clone().invert());
       if (b.parent) { o.matrix.premultiply(m1.copy(bind[b.parent]).invert()); o.matrix.decompose(o.position, o.quaternion, o.scale); n[b.parent].add(o); } else this.inner.add(o); o.rotation.order = 'YZX'; o.userData.r = o.position.clone();
     }
-    this.skel = new THREE.Skeleton(list, inv); const mesh = this.mesh = new THREE.SkinnedMesh(def.geo, this.mat); mesh.frustumCulled = false; mesh.bind(this.skel, new M4()); this.root.add(mesh);
+    this.skel = new THREE.Skeleton(list, inv); const mesh = this.mesh = new THREE.SkinnedMesh(def.geo, this.mat); mesh.frustumCulled = false; mesh.bind(this.skel, new M4()); this.root.add(mesh); this.lod = [def.geo, def.low];
     const loc = (k, x, y, z) => new V(x, y, z).applyMatrix4(m1.copy(bind[k]).invert());
     this.Bx = -def.bones.pelvis.p[0]; this.th = def.bones.pelvis.rz; this.sj = [-1, 1].map((k) => loc('chest', 0, d.sy, d.shW * k)); this.hj = [-1, 1].map((k) => loc('pelvis', -this.Bx, d.hy, d.hipW * k));
     this.fr = [-1, 1].map((k) => { const h = def.bones[k < 0 ? 'handL' : 'handR'].p; return new V(h[0] + d.handX, 0, h[2]); }); this.rr = [-1, 1].map((k) => { const h = def.bones[k < 0 ? 'footL' : 'footR'].p; return new V(h[0] + d.footX, 0, h[2]); });
@@ -39,7 +39,7 @@ export class Rig {
     }
     if (shadow) {
       this.shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp });
-      const s = this.shadow = new THREE.SkinnedMesh(def.geo, this.shadowMat); s.bindMode = 'detached'; s.bind(this.skel, new M4()); s.matrixAutoUpdate = s.matrixWorldAutoUpdate = false; s.frustumCulled = false; s.renderOrder = 1;
+      const s = this.shadow = new THREE.SkinnedMesh(def.low, this.shadowMat); s.bindMode = 'detached'; s.bind(this.skel, new M4()); s.matrixAutoUpdate = s.matrixWorldAutoUpdate = false; s.frustumCulled = false; s.renderOrder = 1;
     } else this.shadow = new THREE.Group();
   }
   // flatten the skinned body onto y = const along the light direction

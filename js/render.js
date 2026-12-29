@@ -27,7 +27,7 @@ export class Screen {
           float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.; return (m[i] + .5) / 16. - .5; }
         void main(){ vec3 c = texture2D(t, v).rgb;
           if (bloom > 0.) { vec3 g = texture2D(b1, v).rgb * .55 + texture2D(b2, v).rgb * .75; c = 1. - (1. - c) * (1. - min(g * bloom, .92)); }
-          if (grade > 0.) { c = mix(c, c * c * (3. - 2. * c), .3 * grade) * mix(vec3(1.), tint, grade); vec2 q = v - .5; c *= 1. - grade * .5 * smoothstep(.12, .62, dot(q, q) * 1.35); }
+          if (grade > 0.) { c = mix(c, c * c * (3. - 2. * c), .3 * grade) * mix(vec3(1.), tint, grade); vec2 q = v - .5; c *= 1. - grade * .34 * smoothstep(.14, .66, dot(q, q) * 1.35); }
           float l = dot(c, vec3(.3,.59,.11)); c = mix(vec3(l), c, sat); c = mix(c, flash.rgb, flash.a); c *= 1. - fade;
           if (dither > 0.) { vec2 p = floor(v * res); c = mix(c, floor((c + bayer(p) / 31.) * 31. + .5) / 31., min(1., dither * 1.4)); }
           gl_FragColor = vec4(c, 1.); }`);
@@ -57,7 +57,7 @@ export class Screen {
     const P = m.projectionMatrix.copy(cam.projectionMatrix); P.elements[9] *= -1; const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = P.elements;
     shared.mirM.value.copy(BIAS).multiply(P).multiply(m.matrixWorldInverse);
     const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; m.projectionMatrixInverse.copy(P).invert();
-    for (const o of hide) o.visible = false; const s = shared.mirOn.value; shared.mirOn.value = 0; this.r.setRenderTarget(this.mir); this.r.clear(true, true, false); this.r.render(scene, m); shared.mirOn.value = s; for (const o of hide) o.visible = true;
+    const rigs = scene.userData.rigs || [], was = hide.map((o) => o.visible), sh = rigs.map((r) => r.shadow.visible); for (const o of hide) o.visible = false; for (const r of rigs) { r.shadow.visible = false; r.mesh.geometry = r.lod[1]; } const s = shared.mirOn.value; shared.mirOn.value = 0; this.r.setRenderTarget(this.mir); this.r.clear(true, true, false); this.r.render(scene, m); shared.mirOn.value = s; hide.forEach((o, i) => { o.visible = was[i]; }); rigs.forEach((r, i) => { r.shadow.visible = sh[i]; r.mesh.geometry = r.lod[0]; });
   }
   render(scene, cam = this.cam) {
     const L = this.look, S = scene.userData, u = this.mat.uniforms, wet = this.mir && S.wet && !this.lean; shared.mirOn.value = wet ? 1 : 0; if (wet) this.reflect(scene, cam, S.wet);

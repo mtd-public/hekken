@@ -4,9 +4,9 @@ import { canvas, tex, basic } from './tex.js';
 import { Kit, M, mix, box, ball, lathe, limb, grid, duck, map } from './kit.js';
 import { stock } from './stages.js';
 
-const TILES = ['star', 'glow', 'puff', 'bone', 'paw', 'flake', 'flame', 'petal', 'bubble', 'spark', 'note', 'ring', 'ball', 'zed', 'heart', 'kib'];
+const TILES = ['star', 'glow', 'puff', 'bone', 'paw', 'flake', 'flame', 'petal', 'bubble', 'spark', 'note', 'ring', 'ball', 'zed', 'heart', 'kib', 'sheet'];
 function fxAtlas() { // 128 px a tile, drawn on a 32-unit grid
-  const S = 32, Q = 4; return map(canvas(S * 4 * Q, S * 4 * Q, (g) => {
+  const S = 32, Q = 4; return map(canvas(S * 4 * Q, S * 5 * Q, (g) => {
     g.scale(Q, Q); const at = (i, f) => { g.save(); g.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2); g.beginPath(); g.rect(-S / 2, -S / 2, S, S); g.clip(); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; f(); g.restore(); };
     const star = (n, a, b) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? b : a, t = (i / n) * Math.PI; g.lineTo(Math.sin(t) * r, -Math.cos(t) * r); } g.fill(); };
     const radial = (r, a = 1, x = 0, y = 0, k = 0.45) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(0.4, `rgba(255,255,255,${a * k})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -21,6 +21,7 @@ function fxAtlas() { // 128 px a tile, drawn on a 32-unit grid
     at(9, () => { const q = g.createLinearGradient(0, -15, 0, 15); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, '#fff'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, -15); g.quadraticCurveTo(3, 0, 0, 15); g.quadraticCurveTo(-3, 0, 0, -15); g.fill(); }); at(10, () => { g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.fillText('♪', 0, 10); });
     at(11, () => { const q = g.createRadialGradient(0, 0, 8, 0, 0, 15.5); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.65, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(-16, -16, 32, 32); }); at(12, () => { radial(14, 1, 0, 0, 0.9); }); at(13, () => star(5, 14, 6));
     at(14, () => { g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-18, -2, -8, -16, 0, -5); g.bezierCurveTo(8, -16, 18, -2, 0, 12); g.fill(); }); at(15, () => { const q = g.createLinearGradient(0, -6, 0, 6); q.addColorStop(0, '#fff'); q.addColorStop(1, '#888'); g.fillStyle = q; g.beginPath(); g.roundRect(-7, -5.5, 14, 11, 5); g.fill(); });
+    at(16, () => { g.fillStyle = '#fff'; g.fillRect(-10, -14, 20, 28); g.fillStyle = 'rgba(40,60,110,.55)'; g.fillRect(-7, -11, 9, 2); for (let i = 0; i < 9; i++) g.fillRect(-7, -6 + i * 2, 14 - (i * 5) % 6, 0.8); });
   }), { wrap: false, aniso: 1 });
 }
 class Pool {
@@ -40,8 +41,8 @@ class Pool {
       p.life -= dt60; const d = dt60 / 60; p.vy -= p.g * d; const dr = Math.max(0, 1 - p.drag * d); p.vx *= dr; p.vy *= dr; p.vz *= dr; p.x += p.vx * d; p.y += p.vy * d; p.z += p.vz * d; p.rot += p.vr * d;
       if (p.floor && p.y < 0.05) { p.y = 0.05; p.vy *= -0.42; p.vx *= 0.7; p.vz *= 0.7; p.vr *= 0.5; }
       const t = Math.max(0, p.life / p.max), s = (p.s1 === null ? p.s : p.s1 + (p.s - p.s1) * t) * 0.5, a = p.a * Math.min(1, t * 2.2), cs = Math.cos(p.rot), sn = Math.sin(p.rot);
-      const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; const tx = (p.tile % 4) / 4, ty = 1 - (Math.floor(p.tile / 4) + 1) / 4;
-      for (let i = 0; i < 4; i++) { const X = q[i][0] * s, Y = q[i][1] * s * p.sy, a1 = X * cs - Y * sn, b1 = X * sn + Y * cs; this.pos[o + i * 3] = p.x + rx * a1 + ux * b1; this.pos[o + i * 3 + 1] = p.y + ry * a1 + uy * b1; this.pos[o + i * 3 + 2] = p.z + rz * a1 + uz * b1; this.col[c + i * 4] = p.r; this.col[c + i * 4 + 1] = p.gr; this.col[c + i * 4 + 2] = p.b; this.col[c + i * 4 + 3] = a; this.uv[u + i * 2] = tx + (q[i][0] > 0 ? 0.245 : 0.005); this.uv[u + i * 2 + 1] = ty + (q[i][1] > 0 ? 0.245 : 0.005); }
+      const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; const tx = (p.tile % 4) / 4, ty = 1 - (Math.floor(p.tile / 4) + 1) / 5;
+      for (let i = 0; i < 4; i++) { const X = q[i][0] * s, Y = q[i][1] * s * p.sy, a1 = X * cs - Y * sn, b1 = X * sn + Y * cs; this.pos[o + i * 3] = p.x + rx * a1 + ux * b1; this.pos[o + i * 3 + 1] = p.y + ry * a1 + uy * b1; this.pos[o + i * 3 + 2] = p.z + rz * a1 + uz * b1; this.col[c + i * 4] = p.r; this.col[c + i * 4 + 1] = p.gr; this.col[c + i * 4 + 2] = p.b; this.col[c + i * 4 + 3] = a; this.uv[u + i * 2] = tx + (q[i][0] > 0 ? 0.245 : 0.005); this.uv[u + i * 2 + 1] = ty + (q[i][1] > 0 ? 0.196 : 0.004); }
     }
     for (const n of ['position', 'color', 'uv']) this.geo.attributes[n].needsUpdate = true;
   }
@@ -65,7 +66,7 @@ export class FX {
     if (big) for (let i = 0; i < 2 * k; i++) this.n.add({ x, y, z, vx: S(3), vy: R(5, 3), vz: S(3), g: 12, s: 0.26, life: 70, c: 0xfff6e0, tile: tl('bone'), vr: S(14), rot: R(6), floor: true });
     for (let i = 0; i < 3 * k; i++) this.n.add({ x, y, z, vx: S(1.6), vy: R(1.6, 0.2), vz: S(1.6), g: 1, drag: 2, s: R(0.2, 0.1), life: R(50, 30), c: col, a: 0.9, tile: tl('puff'), rot: R(6), vr: S(3) });
   }
-  block(e) { this.a.add({ x: e.x, y: e.y, z: e.z, s: 0.5, s1: 1.3, life: 10, c: 0x7ab8ff, tile: tl('ring') }); this.a.add({ x: e.x, y: e.y, z: e.z, s: 0.9, s1: 0.2, life: 8, c: 0xbfe0ff, tile: tl('star'), rot: R(6) }); for (let i = 0; i < 4; i++) { const a = R(6.28); this.a.add({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, vz: S(1), s: 0.2, s1: 0.05, sy: 1.6, rot: a - 1.57, life: 12, c: 0xbfe0ff, tile: tl('spark') }); } }
+  block(e) { this.a.add({ x: e.x, y: e.y, z: e.z, s: 0.3, s1: 0.85, a: 0.6, life: 9, c: 0x5a98e8, tile: tl('ring') }); this.a.add({ x: e.x, y: e.y, z: e.z, s: 0.7, s1: 0.2, a: 0.85, life: 7, c: 0x8fc0ff, tile: tl('star'), rot: R(6) }); for (let i = 0; i < 4; i++) { const a = R(6.28); this.a.add({ x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, vz: S(1), s: 0.2, s1: 0.05, sy: 1.6, rot: a - 1.57, life: 12, c: 0xbfe0ff, tile: tl('spark') }); } }
   dust(x, z, n = 5, v = 1.4, c = 0xd8c8b0, y = 0.1) { for (let i = 0; i < n; i++) { const a = R(6.28); this.n.add({ x: x + Math.cos(a) * 0.15, y, z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * v * R(1, 0.5), vz: Math.sin(a) * v * R(1, 0.5), vy: R(0.8, 0.2), drag: 3, s: 0.22, s1: 0.6, life: R(28, 16), c, a: 0.55, tile: tl('puff'), rot: R(6), vr: S(2) }); } }
   poof(x, z, y = 0.8, c = 0xffffff, n = 16) { for (let i = 0; i < n; i++) this.n.add({ x: x + S(0.35), y: y + S(0.7), z: z + S(0.35), vx: S(1.6), vy: R(1.4, -0.4), vz: S(1.6), drag: 3, s: R(0.7, 0.4), s1: 1, life: R(34, 18), c, a: 0.85, tile: tl('puff'), rot: R(6), vr: S(2) }); }
   burst(x, y, z, tile, c, n, v = 3, s = 0.25, o = {}) { for (let i = 0; i < n; i++) { const a = R(6.28); this.n.add({ x, y, z, vx: Math.cos(a) * R(v), vy: R(v, 0.3), vz: Math.sin(a) * R(v), g: 5, s: R(s, s * 0.6), life: R(60, 30), c: Array.isArray(c) ? c[i % c.length] : c, tile: tl(tile), rot: R(6), vr: S(8), ...o }); } }
@@ -99,6 +100,7 @@ export class FX {
   }
   ambient(stage, mid, t) {
     if (stage.petals && Math.random() < stage.petals) this.n.add({ x: mid.x + S(6), y: R(4, 2.5), z: mid.z + S(6), vx: R(1, 0.3), vy: -0.55, vz: S(0.4), s: 0.13, life: 240, c: [0xffc0cc, 0xff9ab0][Math.random() * 2 | 0], tile: tl('petal'), vr: S(4), rot: R(6), a: 1 });
+    if (stage.papers && Math.random() < stage.papers) this.n.add({ x: mid.x + S(6), y: R(4.6, 3), z: mid.z + S(6), vx: S(0.6), vy: -0.7, vz: S(0.6), s: R(0.26, 0.16), sy: 1.3, life: 300, c: 0xf4f6ff, tile: tl('sheet'), vr: S(2.4), rot: R(6), floor: true });
     if (stage.bubbles && Math.random() < stage.bubbles) this.n.add({ x: S(9), y: -2.2, z: S(9), vx: S(0.3), vy: R(1, 0.5), vz: S(0.3), s: R(0.35, 0.1), life: 340, c: [0xffffff, 0xffd8ee, 0xc8f4ff][Math.random() * 3 | 0], tile: tl('bubble'), a: 0.8 });
   }
   update(cam, k = 1) {

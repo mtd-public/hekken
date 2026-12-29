@@ -1,8 +1,6 @@
 // Loads the sculpted fighters (models/*.bin, written by tools/build-models.mjs).
 import * as THREE from '../vendor/three.min.js';
 import { shared } from './tex.js';
-import { Geo } from './geo.js';
-import { M } from './geo.js';
 
 const store = {};
 function parse(buf) {
@@ -11,7 +9,11 @@ function parse(buf) {
   for (let i = 0; i < p.length; i++) p[i] = h.lo[i % 3] + (q[i] / 65535) * (h.hi[i % 3] - h.lo[i % 3]);
   const g = new THREE.BufferGeometry(), A = (a, k, norm) => new THREE.BufferAttribute(a, k, norm);
   g.setAttribute('position', A(p, 3)); g.setAttribute('normal', A(nr, 3, true)); g.setAttribute('color', A(c, 4, true)); g.setAttribute('skinIndex', A(ix, 4)); g.setAttribute('skinWeight', A(w, 4, true)); g.setIndex(A(X, 1));
-  return { geo: g, dims: h.dims, bones: h.bones, tris: h.ni / 3 };
+  // light version for shadows and reflections: same vertices, but only one kept per small cell and leading bone
+  const cell = new Map(), rep = new Uint32Array(n), low = []; for (let i = 0; i < n; i++) { const k = `${Math.round(p[i * 3] / 0.024)},${Math.round(p[i * 3 + 1] / 0.024)},${Math.round(p[i * 3 + 2] / 0.024)},${ix[i * 4]}`, r = cell.get(k); if (r === undefined) cell.set(k, i); rep[i] = r ?? i; }
+  for (let i = 0; i < X.length; i += 3) { const a = rep[X[i]], b = rep[X[i + 1]], d = rep[X[i + 2]]; if (a !== b && b !== d && a !== d) low.push(a, b, d); }
+  const l = new THREE.BufferGeometry(); for (const k in g.attributes) l.setAttribute(k, g.attributes[k]); l.setIndex(low);
+  return { geo: g, low: l, dims: h.dims, bones: h.bones, tris: h.ni / 3 };
 }
 export const loadModels = (ids, onStep = () => {}) => Promise.all(ids.map(async (id) => { if (store[id]) return; const r = await fetch(new URL(`../models/${id}.bin`, import.meta.url)); if (!r.ok) throw new Error(`models/${id}.bin: ${r.status}`); store[id] = parse(await r.arrayBuffer()); onStep(id); }));
 export const model = (id) => store[id];
@@ -39,15 +41,4 @@ export function fighterMaterial() {
   return m;
 }
 
-export function duckGeo(g, s = 1, m = null) {
-  const w = (x) => x * s;
-  g.at(m);
-  g.ball(0, w(0.16), 0, w(0.24), w(0.16), w(0.18), 0xffd31c, { n: 9, k: 5 });
-  g.ball(w(0.13), w(0.38), 0, w(0.13), w(0.13), w(0.12), 0xffd31c, { n: 8, k: 5 });
-  const beak = M.trs([w(0.27), w(0.36), 0]); if (m) beak.premultiply(m);
-  g.at(beak).box(0, 0, 0, w(0.12), w(0.04), w(0.12), 0xff7a1a, { taper: 0.8 }).at(m);
-  g.ball(-w(0.24), w(0.24), 0, w(0.09), w(0.09), w(0.08), 0xffc400, { n: 6, k: 4 });
-  for (const k of [-1, 1]) { g.ball(-w(0.02), w(0.2), w(0.16) * k, w(0.13), w(0.08), w(0.05), 0xffc400, { n: 7, k: 4 }); g.ball(w(0.21), w(0.42), w(0.07) * k, w(0.02), w(0.03), w(0.025), 0x120c08, { n: 5, k: 3 }); }
-  g.at(null);
-}
 

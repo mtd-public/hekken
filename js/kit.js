@@ -11,8 +11,8 @@ export const mix = (a, b, t) => { const f = (s) => ((a >> s) & 255) + (((b >> s)
 
 // --- shapes ---------------------------------------------------------------------
 export const box = (w, h, d, r = 0.02) => { // bevelled edges catch the light
-  const g = new THREE.BoxGeometry(2, 2, 2, 4, 4, 4), P = g.attributes.position, N = g.attributes.normal, H = [w / 2, h / 2, d / 2]; r = Math.min(r, ...H.map((x) => x * 0.98));
-  for (let i = 0; i < P.count; i++) { const c = [P.getX(i), P.getY(i), P.getZ(i)], p = c.map((v, k) => { const a = Math.abs(v); return Math.sign(v) * (a > 0.75 ? H[k] : a > 0.25 ? H[k] - r : 0); }), q = p.map((v, k) => clamp(v, r - H[k], H[k] - r)), n = p.map((v, k) => v - q[k]), l = Math.hypot(...n) || 1; P.setXYZ(i, ...q.map((v, k) => v + (n[k] / l) * r)); N.setXYZ(i, ...n.map((v) => v / l)); }
+  const g = new THREE.BoxGeometry(2, 2, 2, 3, 3, 3), P = g.attributes.position, N = g.attributes.normal, H = [w / 2, h / 2, d / 2]; r = Math.min(r, ...H.map((x) => x * 0.98));
+  for (let i = 0; i < P.count; i++) { const c = [P.getX(i), P.getY(i), P.getZ(i)], p = c.map((v, k) => { const a = Math.abs(v); return Math.sign(v) * (a > 0.75 ? H[k] : H[k] - r); }), q = p.map((v, k) => clamp(v, r - H[k], H[k] - r)), n = p.map((v, k) => v - q[k]), l = Math.hypot(...n) || 1; P.setXYZ(i, ...q.map((v, k) => v + (n[k] / l) * r)); N.setXYZ(i, ...n.map((v) => v / l)); }
   return g;
 };
 export const lathe = (pts, n = 24) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), n);
@@ -57,7 +57,7 @@ export const noise = (n, cells, seed, oct = 4) => once(`n${n},${cells},${seed},$
 const grey = (n, cells, seed, oct, lo, hi) => once(`g${[n, cells, seed, oct, lo, hi]}`, () => canvas(n, n, (g) => { const a = noise(n, cells, seed, oct), im = g.createImageData(n, n); for (let i = 0; i < a.length; i++) { const v = clamp((a[i] - 0.5) * 2.2 + 0.5) * (hi - lo) + lo; im.data.set([v, v, v, 255], i * 4); } g.putImageData(im, 0, 0); }));
 // lay noise over whatever is painted
 export function weather(g, w, h, { cells = 6, seed = 1, oct = 5, lo = 150, hi = 255, mode = 'multiply', n = 256, a = 1 } = {}) { g.save(); g.globalCompositeOperation = mode; g.globalAlpha = a; g.fillStyle = g.createPattern(grey(n, cells, seed, oct, lo, hi), 'repeat'); g.fillRect(0, 0, w, h); g.restore(); }
-export function map(c, { repeat = [1, 1], wrap = true, aniso = 8 } = {}) { const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = aniso; t.userData.keep = true; return t; }
+export function map(c, { repeat = [1, 1], wrap = true, aniso = 8, clampY = false } = {}) { const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (clampY) t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(...repeat); t.anisotropy = aniso; t.userData.keep = true; return t; }
 // soft ellipse of light (canvas filters are missing on iPad)
 export function glow(g, x, y, rx, ry, rot, rgb, a = 1) { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${rgb},${a})`); q.addColorStop(0.45, `rgba(${rgb},${a * 0.55})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); }
 // height canvas (grey) -> normal map

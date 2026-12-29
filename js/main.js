@@ -6,7 +6,7 @@ import { CPU } from './ai.js';
 import { Input, TouchPad, ACTIONS, PAD_DEFAULT } from './input.js';
 import { Audio } from './audio.js';
 import { ROSTER, STAGES, byId, BTN } from './data.js';
-import { Lobby, portraits, thumbs } from './lobby.js';
+import { Lobby } from './lobby.js';
 import { loadModels } from './models.js';
 import { LOGO } from './logo.js';
 import { pwa, initPWA, install } from './pwa.js';
@@ -18,13 +18,14 @@ const BONE = '<svg viewBox="0 0 40 20"><path d="M10 6.5h20a5 5 0 1 1 5.5 3.5 5 5
 const LEVELS = ['PUPPY', 'GOOD BOY', 'GUARD DOG', 'ALPHA', 'VACUUM CLEANER'];
 
 // --- saved settings -----------------------------------------------------------
-const DEF = { level: 1, rounds: 2, time: 60, look: 'arcade', music: 6, sfx: 8, voice: 9, rumble: true, touch: 'auto', tsize: 1, pads: {} };
+const DEF = { level: 1, rounds: 2, time: 60, look: 'ps2', music: 6, sfx: 8, voice: 9, rumble: true, touch: 'auto', tsize: 1, pads: {} };
 let opt = { ...DEF }; try { opt = { ...DEF, ...JSON.parse(localStorage.getItem('hekken') || '{}') }; } catch { /* private mode */ }
 const save = () => { try { localStorage.setItem('hekken', JSON.stringify(opt)); } catch { /* private mode */ } };
 
 const screen = new Screen($('#gl')), audio = new Audio(opt), input = new Input(opt), pad = new TouchPad($('#touch'), input);
 const mute = new Proxy({}, { get: () => () => {} });
-const dir = new Director(screen, mute); let lobby = null, faces = {}, stagePics = {};
+const dir = new Director(screen, mute); let lobby = null;
+const faces = Object.fromEntries(ROSTER.map((r) => [r.id, { face: `art/face-${r.id}.webp`, bust: `art/full-${r.id}.webp` }])), stagePics = Object.fromEntries(STAGES.map((s) => [s.id, `art/stage-${s.id}.webp`]));
 const G = { state: 'boot', mode: 'arcade', match: null, cpu: [null, null], paused: false, p1: 'kazoomi', p2: 'swe', stage: 'garden', ladder: [], step: 0, dummy: 'STAND' };
 window.HEKKEN = { G, input, opt, dir, pwa }; // handy for tests and the curious
 
@@ -71,7 +72,7 @@ function options(back, start = 0) {
     { label: 'CPU skill', val: () => LEVELS[opt.level], change: (d) => { opt.level = (opt.level + d + 5) % 5; save(); } },
     { label: 'Rounds to win', val: () => opt.rounds, change: (d) => { opt.rounds = cyc([1, 2, 3], opt.rounds, d); save(); } },
     { label: 'Round time', val: () => opt.time || 'no limit', change: (d) => { opt.time = cyc([40, 60, 99, 0], opt.time, d); save(); } },
-    { label: 'Graphics', val: () => LOOKS[opt.look].label, change: (d) => { opt.look = cyc(Object.keys(LOOKS), opt.look, d); screen.setLook(opt.look); save(); } },
+    { label: 'Graphics', val: () => LOOKS[opt.look].label, change: (d) => { opt.look = cyc(Object.keys(LOOKS), opt.look, d); screen.lean = false; screen.setLook(opt.look); save(); } },
     { label: 'Music', ...num('music') }, { label: 'Effects', ...num('sfx') }, { label: 'Announcer', ...num('voice') },
     { label: 'Rumble', val: () => (opt.rumble ? 'on' : 'off'), change: () => { opt.rumble = !opt.rumble; save(); input.rumble(0, 1, 200); } },
     { label: 'Touch controls', val: () => opt.touch, change: (d) => { opt.touch = cyc(['auto', 'on', 'off'], opt.touch, d); save(); touchUI(); } },
@@ -223,13 +224,15 @@ function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t; fps += (1 / Math.max(dt, 0.001) - fps) * 0.05; input.poll(); nav(); if (padLoop && $('#phead').textContent === 'Gamepad setup' && cur === 's-panel') padLoop();
   if (G.state === 'select' || G.state === 'stage') { lobby.tick(dt); lobby.render(); return; }
   if (!dir.scene) return; if (!G.paused) { acc += dt; let n = 0; while (acc >= 1 / 60 && n < 5) { fightTick(); acc -= 1 / 60; n++; if (!dir.scene) return; } if (n === 5) acc = 0; }
-  if (G.state !== 'vs' && G.state !== 'quote') dir.render();
+  if (G.state !== 'vs' && G.state !== 'quote') { dir.render(); pace(dt); }
 }
+// slow device? First drop floor reflections, then resolution. The player's own setting is left alone.
+let slow = 0; function pace(dt) { if (G.paused || dt > 0.09) return; slow = Math.max(0, slow + (dt > 0.0235 ? 1 : -1.5)); if (slow < 75) return; slow = 0; if (screen.mir && !screen.lean) screen.lean = true; else if (screen.look.lines > 540 && !screen.look.dither) screen.setLook('lite'); }
 G.fps = () => fps;
 async function boot() {
   screen.setLook(opt.look); $$('.logo').forEach((l, i) => { l.innerHTML = LOGO.replaceAll('hk-', 'hk' + i + '-'); }); initPWA();
-  let got = 0; $('#startmsg').textContent = 'Waking the dogs'; await loadModels(ROSTER.map((r) => r.id), () => { $('#startmsg').textContent = `Waking the dogs ${++got}/6`; }); faces = portraits(screen); stagePics = thumbs(screen); try { await document.fonts.load('italic 900 20px Kanit'); await document.fonts.load('500 20px Teko'); } catch { /* fallback fonts are fine */ }
-  title(); requestAnimationFrame(frame); document.title = 'HEKKEN: King of Iron Paw'; document.body.dataset.ready = '1';
+  let got = 0; $('#startmsg').textContent = 'Waking the dogs'; await loadModels(ROSTER.map((r) => r.id), () => { $('#startmsg').textContent = `Waking the dogs ${++got}/6`; }); try { await document.fonts.load('italic 900 20px Kanit'); await document.fonts.load('500 20px Teko'); } catch { /* fallback fonts are fine */ }
+  $('#startmsg').textContent = 'Tap or press any button'; title(); requestAnimationFrame(frame); document.title = 'HEKKEN: King of Iron Paw'; document.body.dataset.ready = '1';
 }
 boot().catch((e) => { console.error(e); $('#startmsg').textContent = /models\//.test(e.message) || e instanceof TypeError ? 'Some game files did not download. Check the connection and reload.' : 'This browser could not start WebGL 2. Try Chrome, Edge or Safari 15 or newer.'; $('#s-title').hidden = false; });
 void PAD_DEFAULT;

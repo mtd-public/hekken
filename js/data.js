@@ -86,7 +86,7 @@ export const ROSTER = [
     specialHelp: ['Freezing bark. Free hit if it lands.', 'Long low slide. Risky.', 'Ground wave. Jump it.'],
   },
   {
-    id: 'scorgion', name: 'SCORGION', short: 'SCORGION', say: 'scorgion', breed: 'Pembroke Welsh Corgi', style: 'Hot-Dogu', stance: 'low', win: 'win_scorp', tall: 0.64,
+    id: 'scorgion', name: 'SCORGION', short: 'SCORGION', say: 'scorgion', breed: 'Pembroke Welsh Corgi', style: 'Low-Clearance Ninjutsu', stance: 'low', win: 'win_scorp', tall: 0.64,
     hp: 162, speed: 1.14, power: 1.08, reach: 1.0, weight: 0.9, color: '#f0b414', bark: 1.35,
     bio: 'Back from the Netherrealm for revenge on the vacuum cleaner. Half the leg, twice the grudge.',
     quotes: ['GET OVER HERE. Please. I cannot do stairs.', 'Vengeance is mine. So is that ball.', 'You have been out-lowed.'],
