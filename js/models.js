@@ -20,7 +20,9 @@ export const loadModels = (ids, onStep = () => {}) => Promise.all(ids.map(async 
 export const model = (id) => store[id];
 // painted sheets that are too rich for a canvas (the dog show audience)
 const pics = {}; export const art = (n) => pics[n];
-export const loadArt = (names) => Promise.all(names.map((n) => pics[n] || new Promise((ok, no) => { const i = new Image(); i.onload = () => { pics[n] = i; ok(i); }; i.onerror = () => no(new Error(`models/ ${n}.webp`)); i.src = new URL(`../art/${n}.webp`, import.meta.url).href; })));
+// asked for the way fetch() asks, so a sandboxed page may paint the picture onto a canvas or a model
+export const picture = (n) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error(`models/ ${n}.webp`)); i.src = new URL(`../art/${n}.webp`, import.meta.url).href; });
+export const loadArt = (names) => Promise.all(names.map(async (n) => (pics[n] ||= await picture(n))));
 
 // one tiling block of value noise drives fur strands, cloth grain and their relief
 let noise3; function grain() {

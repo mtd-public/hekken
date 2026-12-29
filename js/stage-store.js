@@ -4,6 +4,7 @@ import { Stage, floorMesh, own, stock, paw, causticMat } from './stages.js';
 import { Kit, M, mix, box, lathe, cyl, ball, plane, limb, grid, once, weather, map, relief, glow, phong, lam, flat, contact, duck, wet, clamp, rng, canvas } from './kit.js';
 import { Rig } from './rig.js';
 import { mk } from './pose.js';
+import { picture } from './models.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, PI = Math.PI, H = 4.6, RM = 15, CH = 5.4, UP = new V(0, 1, 0), RT = new V(1, 0, 0), FW = new V(0, 0, 1);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -11,7 +12,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 // --- packaging ----------------------------------------------------------------------------
 // The fighters moonlight as packaging models: their portraits, once loaded, replace the drawn mascots.
 const SHOT = {}, late = [];
-if (typeof document !== 'undefined') for (const k of ['kazoomi', 'pawl', 'subwoofer', 'scorgion', 'woof', 'swe']) { const i = new Image(); i.onload = () => { SHOT[k] = i; for (const f of late) f(k); }; i.src = new URL(`../art/face-${k}.webp`, import.meta.url).href; }
+if (typeof document !== 'undefined') for (const k of ['kazoomi', 'pawl', 'subwoofer', 'scorgion', 'woof', 'swe']) picture(`face-${k}`).then((i) => { SHOT[k] = i; for (const f of late) f(k); }).catch(() => {});
 
 const font = (px, f = 0, w = 900) => `${w} ${px}px ${['Arial, sans-serif', 'Georgia, serif', '"Courier New", monospace', '"Comic Sans MS", "Chalkboard SE", Arial, sans-serif'][f]}`;
 // one line of lettering squeezed into maxW: drop shadow, fat outline, gradient face

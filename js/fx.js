@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.min.js';
 import { canvas, tex, basic } from './tex.js';
 import { Kit, M, mix, box, ball, lathe, limb, grid, duck, map } from './kit.js';
 import { stock } from './stages.js';
+import { picture } from './models.js';
 
 const TILES = ['star', 'glow', 'puff', 'bone', 'paw', 'flake', 'flame', 'petal', 'bubble', 'spark', 'note', 'ring', 'ball', 'zed', 'heart', 'kib', 'sheet'];
 function fxAtlas() { // 128 px a tile, drawn on a 32-unit grid
@@ -25,7 +26,7 @@ function fxAtlas() { // 128 px a tile, drawn on a 32-unit grid
   }), { wrap: false, aniso: 1 });
 }
 let shot; // the headshot itself, signed
-const photo = () => shot ||= (() => { const im = new Image(), t = tex(canvas(256, 304, (g) => { const q = g.createLinearGradient(0, 0, 0, 304); q.addColorStop(0, '#f2c84a'); q.addColorStop(1, '#a8541a'); g.fillStyle = q; g.fillRect(0, 0, 256, 304); }), { linear: true }); im.onload = () => { const g = t.image.getContext('2d'); g.drawImage(im, 0, 24, 256, 256); g.strokeStyle = '#1a2a8a'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(30, 272); g.bezierCurveTo(60, 220, 60, 320, 92, 262); g.bezierCurveTo(110, 232, 110, 300, 140, 268); g.bezierCurveTo(160, 250, 170, 292, 226, 250); g.stroke(); t.needsUpdate = true; }; im.src = new URL('../art/face-beagle.webp', import.meta.url).href; return t; })();
+const photo = () => shot ||= (() => { const t = tex(canvas(256, 304, (g) => { const q = g.createLinearGradient(0, 0, 0, 304); q.addColorStop(0, '#f2c84a'); q.addColorStop(1, '#a8541a'); g.fillStyle = q; g.fillRect(0, 0, 256, 304); }), { linear: true }); picture('face-beagle').then((im) => { const g = t.image.getContext('2d'); g.drawImage(im, 0, 24, 256, 256); g.strokeStyle = '#1a2a8a'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(30, 272); g.bezierCurveTo(60, 220, 60, 320, 92, 262); g.bezierCurveTo(110, 232, 110, 300, 140, 268); g.bezierCurveTo(160, 250, 170, 292, 226, 250); g.stroke(); t.needsUpdate = true; }).catch(() => {}); return t; })();
 class Pool {
   constructor(n, map, additive) {
     this.n = n; this.p = Array.from({ length: n }, () => ({ life: 0 })); this.i = 0;
