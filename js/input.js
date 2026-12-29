@@ -6,6 +6,9 @@ export const ACTIONS = [['LP', LP, 'Left paw'], ['RP', RP, 'Right paw'], ['LK', 
 export const PAD_DEFAULT = { LP: 2, RP: 3, LK: 0, RK: 1, SP: 5, TH: 4, GU: 7, SS: 6, PAUSE: 9, BACK: 8 };
 const K1 = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyU: LP, KeyI: RP, KeyJ: LK, KeyK: RK, KeyL: SP, KeyO: TH, Space: GU, KeyE: SS };
 const K2 = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Numpad4: LP, Numpad5: RP, Numpad1: LK, Numpad2: RK, Numpad6: SP, Numpad3: TH, Numpad0: GU, NumpadDecimal: SS, Comma: LP, Period: RP, Slash: SP };
+// what is printed on the key, and every key bound to one action: feeds Options > Keyboard controls
+const cap = (c) => ({ ArrowLeft: '◄', ArrowRight: '►', ArrowUp: '▲', ArrowDown: '▼', NumpadDecimal: 'Num .', Comma: ',', Period: '.', Slash: '/', Escape: 'Esc' })[c] || c.replace(/^Key/, '').replace(/^Numpad/, 'Num ');
+export const keysFor = (pl, what) => { const m = [K1, K2, NAV][pl]; return Object.keys(m).filter((k) => m[k] === what).map(cap); };
 const NAV = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Enter: 'ok', Space: 'ok', KeyU: 'ok', KeyJ: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'start' };
 
 export class Input {

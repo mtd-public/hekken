@@ -3,7 +3,7 @@ import { Screen, LOOKS } from './render.js';
 import { Director } from './view.js';
 import { Match } from './sim.js';
 import { CPU } from './ai.js';
-import { Input, TouchPad, ACTIONS, PAD_DEFAULT } from './input.js';
+import { Input, TouchPad, ACTIONS, PAD_DEFAULT, keysFor } from './input.js';
 import { Audio } from './audio.js';
 import { ROSTER, STAGES, byId, BTN } from './data.js';
 import { Lobby } from './lobby.js';
@@ -38,7 +38,8 @@ function list(host, defs, start = 0) {
   focus(Math.min(start, items.length - 1), true);
 }
 function focus(i, quiet) { if (!items.length) return; const n = items.length; const ch = i !== idx; idx = ((i % n) + n) % n; items.forEach((it, k) => it.b.classList.toggle('on', k === idx)); const d = items[idx].d; if (cur === 's-menu') $('#menudesc').textContent = d.desc || ''; items[idx].b.scrollIntoView({ block: 'nearest' }); if (ch && !quiet) audio.play('move'); }
-function listNav(k) { if (k === 'up') focus(idx - 1); else if (k === 'down') focus(idx + 1); else if (k === 'left') items[idx] && items[idx].lr(-1); else if (k === 'right') items[idx] && items[idx].lr(1); else if (k === 'ok') items[idx] && items[idx].ok(); else if ((k === 'back' || k === 'start') && onBack) { audio.play('back'); onBack(); } }
+function listNav(k) { const P = $('#pbody'), room = cur !== 's-panel' || P.hidden ? 0 : k === 'down' ? P.scrollHeight - P.clientHeight - P.scrollTop > 2 : k === 'up' ? P.scrollTop > 2 : 0; if (room) { P.scrollBy(0, k === 'down' ? 90 : -90); return; } // long text scrolls first
+  if (k === 'up') focus(idx - 1); else if (k === 'down') focus(idx + 1); else if (k === 'left') items[idx] && items[idx].lr(-1); else if (k === 'right') items[idx] && items[idx].lr(1); else if (k === 'ok') items[idx] && items[idx].ok(); else if ((k === 'back' || k === 'start') && onBack) { audio.play('back'); onBack(); } }
 function panel(title, body, defs, back, start) { show('s-panel'); $('#phead').textContent = title; $('#pbody').replaceChildren(); if (body) { if (typeof body === 'string') $('#pbody').innerHTML = body; else $('#pbody').append(body); } $('#pbody').hidden = !body; list($('#plist'), defs, start); onBack = back; }
 
 let annT = 0; function say(html, { fire = 0, md = 0, ms = 1100 } = {}) { const a = $('#ann'); a.className = md ? 'md' : ''; a.replaceChildren(el('b', fire ? 'fire' : '', html)); clearTimeout(annT); annT = setTimeout(() => a.replaceChildren(), ms); }
@@ -77,10 +78,17 @@ function options(back, start = 0) {
     { label: 'Rumble', val: () => (opt.rumble ? 'on' : 'off'), change: () => { opt.rumble = !opt.rumble; save(); input.rumble(0, 1, 200); } },
     { label: 'Touch controls', val: () => opt.touch, change: (d) => { opt.touch = cyc(['auto', 'on', 'off'], opt.touch, d); save(); touchUI(); } },
     { label: 'Touch size', val: () => ({ 0.85: 'small', 1: 'medium', 1.2: 'large' })[opt.tsize], change: (d) => { opt.tsize = cyc([0.85, 1, 1.2], opt.tsize, d); save(); touchUI(); } },
-    { label: 'Gamepad setup', go: () => padSetup(() => options(back, 10)) },
+    { label: 'Keyboard controls', go: () => keyList(() => options(back, 10)) },
+    { label: 'Gamepad setup', go: () => padSetup(() => options(back, 11)) },
     document.documentElement.requestFullscreen && !pwa.standalone() && { label: 'Full screen', go: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } },
     { label: 'Done', back: 1, go: back },
   ], back, start);
+}
+function keyList(back) {
+  const caps = (a) => a.map((k) => `<span class="k d">${k}</span>`).join(''), row = (n, ...c) => `<b>${n}</b>` + c.map((x) => `<kbd>${caps(x)}</kbd>`).join('');
+  const move = (pl) => ['u', 'l', 'd', 'r'].flatMap((d) => keysFor(pl, d));
+  panel('Keyboard controls', `<div class="keys"><i></i><i>Player 1</i><i>Player 2</i>${row('Move', move(0), move(1))}${ACTIONS.map(([, bit, n]) => row(n, keysFor(0, bit), keysFor(1, bit))).join('')}</div>
+    <div class="keys two">${row('Pause', [...keysFor(2, 'start'), 'Esc'])}${row('Menus: choose, go back', ['Enter', 'Esc'])}</div><p>Playing alone, you can use either set. Tap up or down to sidestep, hold away from the other fighter to block.</p>`, [{ label: 'Done', back: 1, go: back }], back);
 }
 let padLoop = null;
 function padSetup(back) {

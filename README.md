@@ -57,6 +57,8 @@ Two players: two gamepads, or one gamepad and the touchscreen or arrow keys.
 
 **Options → Graphics** goes from *Next-gen 2001* and *Remastered* down to *Home console 1996*. If a device cannot keep up, the game drops floor reflections first, then resolution.
 
+The keyboard list is also in the game, under **Options → Keyboard controls**.
+
 ## For developers
 
 There is no build step: plain ES modules, three.js in `vendor/`, every stage and texture generated in code.

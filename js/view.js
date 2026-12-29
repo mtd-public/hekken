@@ -13,7 +13,7 @@ export class FighterView {
   constructor(scene, f, alt) {
     this.rig = new Rig(f.id, { alt }); this.key = f.ch.stance; this.stance = STANCES[this.key]; this.ch = f.ch; scene.add(this.rig.root, this.rig.shadow); this.scene = scene;
     this.cur = Float32Array.from(this.stance); this.from = Float32Array.from(this.stance); this.tgt = new Float32Array(POSE_LEN); this.sig = ''; this.bt = 99; this.bl = 1; this.time = Math.random() * 10; this.flash = 0; this.poses = {}; for (const k in P) this.poses[k] = mk(this.stance, P[k]);
-    this.rig.showKeyboard = f.id === 'swe'; this.rig.hairMax = 0.1; this.pup = 0;
+    this.rig.showKeyboard = f.id === 'swe'; this.pup = 0;
   }
   dispose() { this.scene.remove(this.rig.root, this.rig.shadow); this.rig.dispose(); }
   target(f, m) {
@@ -69,7 +69,7 @@ export class FighterView {
   show(pose, s) {
     const r = this.rig; r.root.position.set(s.x, s.y, s.z); r.root.rotation.y = -s.yaw; r.root.visible = !s.tele && s.y > -3.4;
     if (s.pup) this.pup = Math.min(1, this.pup + 0.12); else this.pup = 0;
-    r.root.scale.setScalar(1 - this.pup * 0.46); r.n.head.scale.setScalar(1 + this.pup * 0.5); r.hairMax = this.sig.includes('attackdSP') && this.ch.id === 'pawl' ? 2.1 : 0.12;
+    r.root.scale.setScalar(1 - this.pup * 0.46); r.n.head.scale.setScalar(1 + this.pup * 0.5);
     r.apply(pose, { time: this.time, wag: s.wag }); r.setKO(s.ko); r.frozen(s.frozen);
     if (s.fl > 0) r.tint(0xffffff, s.fl / 9); else if (s.frozen) r.tint(0x2060a0, 0.7); else if (s.rage) r.tint(0xff2010, 0.16 + 0.12 * Math.sin(this.time * 12)); else r.tint(0);
     r.root.updateMatrixWorld(true); r.points(); r.shadow.visible = r.root.visible && !s.gone && s.y > -0.05; if (r.shadow.visible) r.updateShadow(...(this.lightDir || [0.35, 0.25]));
@@ -99,7 +99,7 @@ export class Director {
   finishTick(k = 1) { const c = this.screen.cam; this.fx.ambient(this.stage, this.mid, this.t); this.fx.update(c, k); this.stage.update(k / 60, c.position, this.mid); if (this.shake > 0) this.shake *= 0.88; if (this.flash > 0) this.flash = Math.max(0, this.flash - 0.09); }
   attach(f, v, m) {
     const r = v.rig, P = r.pts, fx = this.fx, mv = f.move, act = f.state === 'attack' && mv && f.mf >= mv.startup - 5 && f.mf <= mv.startup + mv.active + 3 && !mv.proj && !mv.undo && mv.id !== 'grab';
-    if (act) { const L = mv.anim === 'leafblower' && f.mf > 26 ? P.handR : mv.foot ? P['foot' + mv.foot] : { jab: P.handL, jab2: P.handL, lowjab: P.handL, hook: P.mouth, headbutt: P.head, tackle: P.head, hairraiser: P.head, bellyflop: P.chest }[mv.anim] || P.handR; const q = new V().lerpVectors(L, mv.foot ? P.hips : P.chest, 0.42); fx.trail(f.i, L, q, mv.fx === 'electric' ? 0x50a0ff : mv.fx === 'fire' ? 0xff5a10 : this.views[f.i].ch.color); } else fx.trail(f.i, null);
+    if (act) { const L = mv.anim === 'leafblower' && f.mf > 26 ? P.handR : mv.foot ? P['foot' + mv.foot] : { jab: P.handL, jab2: P.handL, lowjab: P.handL, hook: P.mouth, headbutt: P.head, tackle: P.head, topknock: P.head, bellyflop: P.chest }[mv.anim] || P.handR; const q = new V().lerpVectors(L, mv.foot ? P.hips : P.chest, 0.42); fx.trail(f.i, L, q, mv.fx === 'electric' ? 0x50a0ff : mv.fx === 'fire' ? 0xff5a10 : this.views[f.i].ch.color); } else fx.trail(f.i, null);
     if (f.state === 'attack') {
       const t = f.mf, s = mv.startup, S = (a) => (Math.random() * 2 - 1) * a;
       if (mv.fx === 'electric' && t > 3 && t < s + 8) for (let i = 0; i < 2; i++) fx.a.add({ x: P.handR.x + S(0.2), y: P.handR.y + S(0.2), z: P.handR.z + S(0.2), s: 0.5, s1: 0.1, life: 7, c: [0x60b0ff, 0xffffff][i], tile: tl('star'), rot: Math.random() * 6 });
@@ -108,7 +108,6 @@ export class Director {
       if (mv.fx === 'spin' && t > s && t < s + mv.active && t % 3 === 0) fx.dust(P.footR.x, P.footR.z, 2, 1.2);
       if (mv.fx === 'ice' && t > 8 && t < 36) { fx.a.add({ x: P.footL.x, y: 0.1, z: P.footL.z, vy: 0.8, s: 0.3, life: 20, c: 0xa8ecff, tile: tl('flake'), vr: 3 }); if (t % 2) fx.dust(P.hips.x, P.hips.z, 1, 0.6, 0xd8f4ff); }
       if (mv.fx === 'bark' && t > s && t < s + 12 && t % 4 === 1) fx.a.add({ x: P.mouth.x, y: P.mouth.y, z: P.mouth.z, vx: f.fx * 3, vz: f.fz * 3, s: 0.3, s1: 1.4, life: 16, c: 0x9ae8ff, tile: tl('ring') });
-      if (mv.fx === 'hair' && t === s) fx.burst(P.head.x, P.head.y + 0.3, P.head.z, 'zed', 0xffe07a, 6, 2.5, 0.2);
     }
     const lz = f.state === 'attack' && mv.fx === 'laser' && f.mf >= mv.startup && f.mf < mv.startup + mv.active;
     if (lz) { const h = P.head.clone(); h.y += 0.06; h.x += f.fx * 0.2; h.z += f.fz * 0.2; fx.laser(h, new V(f.fx, -0.06, f.fz), 7); this.lzOn = f.i; } else if (this.lzOn === f.i) { fx.laser(null); this.lzOn = -1; }

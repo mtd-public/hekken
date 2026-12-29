@@ -70,7 +70,7 @@ export class Rig {
     // springy ears
     const spin = g('spin'), et = clamp(g('ear') * 0.55 + clamp((spin - this.lastSpin) * 4, -1, 1), -1.2, 1.2); this.lastSpin = spin; this.earV += (et - this.earX) * 90 * dt - this.earV * 9 * dt; this.earX = clamp(this.earX + this.earV * dt * 2, -1.4, 1.4); const fl = d.floppy; n.earL.rotation.set(-this.earX * 0.7 * fl, 0, this.earX * fl); n.earR.rotation.set(this.earX * 0.7 * fl, 0, this.earX * fl);
     const w = Math.sin(time * wag * 2.2) * clamp(0.14 + wag * 0.05, 0, 0.7), tu = g('tail'); if (n.tail0) { n.tail0.rotation.set(0, w * 0.6, -tu * 0.55); n.tail1.rotation.set(0, w * 0.5, -tu * 0.2); n.tail2.rotation.set(0, w * 0.6, 0); }
-    const pr = g('prop'); if (n.hair) { n.hair.scale.set(1 + pr * 0.22, 1 + pr * (this.hairMax ?? 0.12), 1 + pr * 0.22); n.hair.rotation.z = -this.earX * 0.1; } if (n.speaker) n.speaker.scale.set(1 + pr * 0.3, 1 + pr * 0.3, 1 + pr * 0.25);
+    const pr = g('prop'); if (n.speaker) n.speaker.scale.set(1 + pr * 0.3, 1 + pr * 0.3, 1 + pr * 0.25);
     if (n.keyboard) { n.keyboard.scale.setScalar(this.showKeyboard && pr > 0.2 ? 1 : 0.001); n.duck.scale.setScalar(this.showDuck && pr > 0.5 ? 1 : 0.001); }
     n.pelvis.updateMatrix(); n.chest.updateMatrix(); const PM = n.pelvis.matrix, CM = new M4().multiplyMatrices(PM, n.chest.matrix), a = new V(), t = new V(), pole = new V();
     for (let i = 0; i < 2; i++) {

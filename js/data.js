@@ -60,16 +60,16 @@ export const ROSTER = [
   {
     id: 'pawl', name: 'PAWL PHOENIX', short: 'PAWL', say: 'pawl', breed: 'Standard Poodle', style: 'Integrated Grooming Arts', stance: 'karate', win: 'win_pawl', tall: 1.08,
     hp: 163, speed: 0.95, power: 1.07, reach: 1.05, weight: 1, color: '#d42a20', bark: 1.2,
-    bio: 'Undefeated in his own telling. Drives a motorcycle sidecar. Has never been seen under a low doorway.',
-    quotes: ["I'm the toughest dog in the universe! Ask my groomer!", 'This hair cost more than your vet bills.', 'Next time, bring a ladder.'],
-    ending: ['Pawl is named Best in Universe.', 'He cannot fit the trophy under his hair.', 'He keeps both. He wears both.'],
+    bio: 'Undefeated in his own telling. Drives a motorcycle sidecar. Nobody has asked who drives the motorcycle.',
+    quotes: ["I'm the toughest dog in the universe! Ask my groomer!", 'This haircut cost more than your vet bills.', 'Next time, bring a ladder.'],
+    ending: ['Pawl is named Best in Universe.', 'The trophy will not fit in the sidecar.', 'Pawl rides home in the trophy.'],
     moves: { cross: v('cross', { next: { RP: 'heavy', RK: 'sweep' } }), heavy: v('heavy', { dmg: 18 }) }, map: {}, throw: 'shoulder',
     specials: {
       SP: mv('deathfist', 32, 3, 32, 'm', 46, 1.35, { name: 'PHOENIX SWATTER', kd: 'knock', blk: -13, step: 1.15, push: 5, big: 2, fx: 'fire' }),
       fSP: mv('leafblower', 17, 3, 38, 'l', 12, 1.45, { name: 'FALLING LEAF BLOWER', adv: 14, blk: -15, step: 0.9, stepTo: 34, width: 1, foot: 'R', big: 1, hits: [{ at: 33, dur: 3, level: 'm', dmg: 20, kd: 'knock', reach: 1.35 }] }),
-      dSP: mv('hairraiser', 16, 6, 26, 'm', 20, 1.7, { name: 'HAIR RAISER', kd: 'launch', blk: -10, step: 0.2, big: 1, fx: 'hair' }),
+      dSP: mv('topknock', 14, 6, 24, 'm', 24, 1.2, { name: 'TOP KNOCK', kd: 'launch', blk: -9, step: 1.05, big: 1 }),
     },
-    specialHelp: ['Very slow. Half a life bar.', 'Low hind-leg sweep into a haymaker paw.', 'The hair extends. Beats jumpers.'],
+    specialHelp: ['Very slow. Half a life bar.', 'Low hind-leg sweep into a haymaker paw.', 'Charging headbutt. Launches. Beats jumpers.'],
   },
   {
     id: 'subwoofer', name: 'SUB-WOOFER', short: 'SUB-WOOFER', say: 'subwoofer', breed: 'Siberian Husky', style: 'Lin Kuei-nine', stance: 'ninja', win: 'win_sub', tall: 0.8,
