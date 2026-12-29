@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>Hekken Ultimate EX sheet (dev)</title><body style="margin:0;background:#000;overflow:hidden"><canvas id=c style="display:block;width:100vw;height:100vh"></canvas><script type=module>
+// ?a=&b=&s=stage&t=0,20,40-200-20&cols=6   contact sheet of one Ultimate EX; t counts from the moment it lands, s0..s19 = the close-up before it
+// &side=-1 starts with the fighters swapped   &look=hd
+import { Screen } from '../js/render.js'; import { Director } from '../js/view.js'; import { Match } from '../js/sim.js'; import { loadModels } from '../js/models.js'; import { prepStage } from '../js/arenas.js'; import { BTN } from '../js/data.js';
+const q=new URLSearchParams(location.search), A=q.get('a')||'kazoomi', B=q.get('b')||'swe', st=q.get('s')||'garden'; await Promise.all([loadModels([...new Set([A,B])]),prepStage(st)]);
+const T=(q.get('t')||'0-200-20').split(',').flatMap(x=>{ if(!/-/.test(x)) return [x]; const [a,b,c]=x.split('-').map(Number); return Array.from({length:Math.floor((b-a)/c)+1},(_,i)=>String(a+i*c)); }), cols=+q.get('cols')||Math.ceil(Math.sqrt(T.length)), W=innerWidth, H=innerHeight, cv=document.getElementById('c');
+const out=document.createElement('canvas'); out.width=W*devicePixelRatio; out.height=H*devicePixelRatio; out.style.cssText='position:absolute;inset:0;width:100vw;height:100vh'; if(T.length>1) document.body.append(out);
+const s=new Screen(cv,{preserve:true}); s.setLook(q.get('look')||'ps2'); const log=[], au=new Proxy({}, {get:(_,k)=>(...a)=>{ if(k==='play'||k==='critter') log.push(a[0]); }}), sw=q.get('side')==='-1', me=sw?1:0, m=new Match({p1:sw?B:A,p2:sw?A:B,stage:st,seed:5}); let t0=performance.now(); const d=new Director(s,au); d.load(m); console.warn('LOAD ms',Math.round(performance.now()-t0));
+out.getContext('2d').fillRect(0,0,out.width,out.height); const w=W*devicePixelRatio/cols, h=w*H/W, g=out.getContext('2d'); let k=0; const snap=(l)=>{ d.render(); const x=(k%cols)*w,y=Math.floor(k/cols)*h; g.drawImage(cv,x,y,w-3,h-3); g.fillStyle='#fff'; g.font='bold 14px sans-serif'; g.fillText(l,x+6,y+16); k++; };
+const Z=()=>({rel:true,f:0,v:0,b:0}); let i=0, last=-1; t0=performance.now(); const tris=[];
+for(;i<900;i++){ const a=[Z(),Z()]; if(i===118){ m.f[me].ex=300; m.f[0].x=-.9; m.f[1].x=.9; if(q.get('hp')) m.f[1-me].hp=+q.get('hp'); } if(i===122) a[me].b=BTN.UL; m.step(...a); d.tick(); m.ev.length=0;
+ if(m.sup){ const l='s'+(m.sup.len-m.sup.n); if(T.includes(l)&&l!==last){ last=l; snap(l); } } else if(m.cine&&m.cine.t!==last){ last=m.cine.t; if(T.includes(String(last))){ snap(A+' '+last); tris.push(Math.round(s.r.info.render.triangles/1000)); } } else if(!m.cine&&last>5){ for(const x of T) if(+x>last){ for(let j=last;j<+x;j++){ m.step(Z(),Z()); d.tick(); m.ev.length=0; } last=+x; snap('after '+(+x)); } break; } }
+document.title='ready'; console.warn('SHEET',A,'ms/step',((performance.now()-t0)/i).toFixed(2),'sounds',[...new Set(log)].join(' '));
+</script>

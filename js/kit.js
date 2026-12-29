@@ -90,3 +90,17 @@ export function duck(k, s = 1, m = null) {
 }
 export { clamp, rng, canvas, wet };
 export const drop = (...k) => { for (const q of k) { const T = cache.get(q); cache.delete(q); for (const t of Object.values(T || {}).flat()) if (t && t.isTexture) t.dispose(); } };
+
+// Scenery wraps right around the arena but the camera sees about a sixth of it. Cut every big mesh into wedges so
+// the rest is skipped. The original object stays as the parent, so hiding or moving it still works.
+export function wedges(root, n = 10, min = 2400) {
+  const list = []; root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.frustumCulled && !Array.isArray(o.material) && !o.geometry.groups.length) list.push(o); });
+  for (const o of list) {
+    const g = o.geometry, P = g.attributes.position, T = (g.index ? g.index.count : P.count) / 3; if (T < min) continue; g.computeBoundingSphere(); if (g.boundingSphere.radius < 4) continue;
+    const id = (i) => (g.index ? g.index.getX(i) : i), out = Array.from({ length: n }, () => ({ i: [], a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9] })); o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements;
+    for (let t = 0; t < T; t++) { const a = id(t * 3), b = id(t * 3 + 1), c = id(t * 3 + 2), x = (P.getX(a) + P.getX(b) + P.getX(c)) / 3, y = (P.getY(a) + P.getY(b) + P.getY(c)) / 3, z = (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3, k = out[Math.min(n - 1, Math.floor((Math.atan2(e[2] * x + e[6] * y + e[10] * z + e[14], e[0] * x + e[4] * y + e[8] * z + e[12]) / 6.2832 + 0.5) * n))]; k.i.push(a, b, c); for (const v of [a, b, c]) { const q = [P.getX(v), P.getY(v), P.getZ(v)]; for (let d = 0; d < 3; d++) { if (q[d] < k.a[d]) k.a[d] = q[d]; if (q[d] > k.b[d]) k.b[d] = q[d]; } } }
+    if (out.filter((k) => k.i.length).length < 3) continue;
+    for (const k of out) { if (!k.i.length) continue; const h = new THREE.BufferGeometry(); for (const a in g.attributes) h.setAttribute(a, g.attributes[a]); h.setIndex(k.i); const A = new THREE.Vector3(...k.a), B = new THREE.Vector3(...k.b); h.boundingSphere = new THREE.Sphere(A.clone().add(B).multiplyScalar(0.5), A.distanceTo(B) / 2 + 0.05); const m = new THREE.Mesh(h, o.material); m.renderOrder = o.renderOrder; m.layers.mask = o.layers.mask; m.matrixAutoUpdate = false; m.matrixWorldNeedsUpdate = true; m.onBeforeRender = o.onBeforeRender; o.add(m); }
+    o.geometry = new THREE.BufferGeometry(); o.geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); o.geometry.boundingSphere = new THREE.Sphere(); g.userData.split = 1;
+  }
+}

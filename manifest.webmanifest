@@ -2,7 +2,7 @@
   "id": "./",
   "name": "HEKKEN: King of Iron Paw",
   "short_name": "Hekken",
-  "description": "A parody 3D arena fighter. Five dogs. One software engineer. Plays offline.",
+  "description": "A parody 3D arena fighter. Ten dogs, one cat, one software engineer. Plays offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

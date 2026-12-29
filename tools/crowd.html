@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf-8><title>crowd (dev)</title><body style="margin:0;background:#334"><script type="module">
+// Renders the twelve spectators in four poses into one sheet (transparent). window.sheet = data URL
+import * as THREE from '../vendor/three.min.js'; THREE.ColorManagement.enabled=false;
+import { loadModels } from '../js/models.js'; import { Sitter } from '../js/sitter.js'; import { shared } from '../js/tex.js'; import { box } from '../js/kit.js'; shared.snap.value=0;
+const N=12, CW=170, CH=256, SS=3, ids=Array.from({length:N},(_,i)=>'crowd'+i); await loadModels(ids);
+const POSE=[ (i)=>({ L:[.2,.63,-.1], R:[.2,.63,.1], yaw:.12*Math.sin(i*2.1), nod:.04, tilt:.06*Math.sin(i*1.7), smile:.4 }), (i)=>({ L:[.29,.99,-.03], R:[.26,.97,.05], Lr:[-1.2,0,.9], Rr:[1.1,-.2,.7], smile:1, jaw:.35, brow:.5, tilt:.05*Math.sin(i*1.9), yaw:.1*Math.cos(i) }), (i)=>({ L:[.06,1.47,-.27-.03*(i%3)], R:[.08,1.49,.25+.03*(i%2)], Lr:[0,0,1.35], Rr:[0,0,.7], smile:1, jaw:1, brow:1, nod:-.1, tilt:.1*Math.sin(i*2.3), lean:-.03 }), (i)=>i%3===1 ? ({ L:[.2,.9,-.2], R:[.16,1.36,.16], Lr:[0,0,.2], smile:1, jaw:.7, sign:1 }) : ({ L:[.27,1.17,-.1], R:[.27,1.17,.1], Lr:[0,0,1.2], Rr:[0,0,.3], smile:.5, nod:-.02, phone:1 }) ];
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:true}); r.outputColorSpace=THREE.LinearSRGBColorSpace; r.setSize(CW*SS,CH*SS); r.setClearColor(0,0);
+const S=new THREE.Scene(); S.add(new THREE.HemisphereLight(0xc8b8e8,0x5a4a5a,1.7)); const L=(c,i,...p)=>{ const d=new THREE.DirectionalLight(c,i); d.position.set(...p); S.add(d); }; L(0xfff0d8,1.9,4,3,2.5); L(0xd070ff,1.5,-3,5,-1.5);
+const cam=new THREE.OrthographicCamera(-.475,.475,.715,-.715,.1,20); cam.position.set(6,1.35,0); cam.lookAt(0,1.27,0); cam.updateMatrixWorld();
+const out=document.createElement('canvas'); out.width=2048; out.height=1024; const g=out.getContext('2d'); g.imageSmoothingQuality='high';
+const phone=new THREE.Mesh(box(.012,.15,.076,.006),new THREE.MeshLambertMaterial({color:0x14141a})), lens=new THREE.Mesh(new THREE.SphereGeometry(.009,10,8),new THREE.MeshBasicMaterial({color:0xffffff})); lens.position.set(.008,.05,.02); phone.add(lens); phone.position.set(.32,1.23,0);
+const TXT=['GOOD BOY!','10/10','WOOF!','I ♥ DOGS'];
+for(let i=0;i<N;i++) for(let p=0;p<4;p++){ const m=new Sitter(ids[i],'#c81e24'), q=POSE[p](i); if(q.sign){ m.hold('sign'); const t=TXT[(i/3|0)%4], c=document.createElement('canvas'); c.width=512; c.height=256; const h=c.getContext('2d'); h.fillStyle=['#fff6d8','#ffd23a','#ffffff','#ffe0ea'][(i/3|0)%4]; h.fillRect(0,0,512,256); h.fillStyle='#c81e4a'; h.font='900 96px Arial, sans-serif'; h.textAlign='center'; h.fillText(t,256,164,480); m.card.material.color.set(0xffffff); m.card.material.map=new THREE.CanvasTexture(c); m.card.material.needsUpdate=true; m.sign.children[0].visible=false; m.card.scale.set(1.75,.9,1); m.card.position.y=.17; } else m.hold('none');
+ m.tick(9,q,i,50); m.blink=2; m.tick(.001,q,i,50); S.add(m.root); if(q.phone) S.add(phone); r.render(S,cam); g.drawImage(r.domElement,i*CW,p*CH,CW,CH); S.remove(m.root,phone); m.dispose(); }
+document.body.append(out); window.sheet=out.toDataURL('image/webp',.86); document.title='ready';
+</script>

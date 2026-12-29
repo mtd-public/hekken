@@ -1,21 +1,21 @@
 // Gamepads, touch and keyboard, merged into one {x, y, b} per player plus menu events.
 import { BTN } from './data.js';
-const { LP, RP, LK, RK, SP, TH, GU, SS } = BTN;
-export const ACTIONS = [['LP', LP, 'Left paw'], ['RP', RP, 'Right paw'], ['LK', LK, 'Left kick'], ['RK', RK, 'Right kick'], ['SP', SP, 'HECK! special'], ['TH', TH, 'Grab'], ['GU', GU, 'Guard'], ['SS', SS, 'Sidestep']];
+const { LP, RP, LK, RK, SP, TH, GU, SS, EX, UL } = BTN;
+export const ACTIONS = [['LP', LP, 'Left paw'], ['RP', RP, 'Right paw'], ['LK', LK, 'Left kick'], ['RK', RK, 'Right kick'], ['SP', SP, 'HECK! special'], ['TH', TH, 'Grab'], ['GU', GU, 'Guard'], ['SS', SS, 'Sidestep'], ['EX', EX, 'EX special'], ['UL', UL, 'Ultimate EX']];
 // W3C "standard" layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 12-15 d-pad
-export const PAD_DEFAULT = { LP: 2, RP: 3, LK: 0, RK: 1, SP: 5, TH: 4, GU: 7, SS: 6, PAUSE: 9, BACK: 8 };
-const K1 = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyU: LP, KeyI: RP, KeyJ: LK, KeyK: RK, KeyL: SP, KeyO: TH, Space: GU, KeyE: SS };
-const K2 = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Numpad4: LP, Numpad5: RP, Numpad1: LK, Numpad2: RK, Numpad6: SP, Numpad3: TH, Numpad0: GU, NumpadDecimal: SS, Comma: LP, Period: RP, Slash: SP };
+export const PAD_DEFAULT = { LP: 2, RP: 3, LK: 0, RK: 1, SP: 5, TH: 4, GU: 7, SS: 6, EX: 10, UL: 11, PAUSE: 9, BACK: 8 };
+const K1 = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyU: LP, KeyI: RP, KeyJ: LK, KeyK: RK, KeyL: SP, KeyO: TH, Space: GU, KeyE: SS, KeyH: EX, KeyY: UL };
+const K2 = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Numpad4: LP, Numpad5: RP, Numpad1: LK, Numpad2: RK, Numpad6: SP, Numpad3: TH, Numpad0: GU, NumpadDecimal: SS, Numpad9: EX, NumpadAdd: UL, Comma: LP, Period: RP, Slash: SP, Semicolon: EX, Quote: UL };
 // what is printed on the key, and every key bound to one action: feeds Options > Keyboard controls
-const cap = (c) => ({ ArrowLeft: '◄', ArrowRight: '►', ArrowUp: '▲', ArrowDown: '▼', NumpadDecimal: 'Num .', Comma: ',', Period: '.', Slash: '/', Escape: 'Esc' })[c] || c.replace(/^Key/, '').replace(/^Numpad/, 'Num ');
+const cap = (c) => ({ ArrowLeft: '◄', ArrowRight: '►', ArrowUp: '▲', ArrowDown: '▼', NumpadDecimal: 'Num .', NumpadAdd: 'Num +', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Escape: 'Esc' })[c] || c.replace(/^Key/, '').replace(/^Numpad/, 'Num ');
 export const keysFor = (pl, what) => { const m = [K1, K2, NAV][pl]; return Object.keys(m).filter((k) => m[k] === what).map(cap); };
 const NAV = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Enter: 'ok', Space: 'ok', KeyU: 'ok', KeyJ: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'start' };
 
 export class Input {
   constructor(opt) {
-    this.opt = opt; this.keys = new Set(); this.nav = []; this.two = false; this.padPrev = {}; this.rep = {}; this.last = 'none'; this.touch = { x: 0, y: 0, b: 0 }; this.capture = null; this.onDevice = () => {};
-    addEventListener('keydown', (e) => { if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (K1[k] || K2[k] || NAV[k]) e.preventDefault(); if (!e.repeat) this.keys.add(k); if (NAV[k]) this.nav.push({ k: NAV[k], p: K2[k] !== undefined && this.two ? 1 : 0, src: 'key', code: k }); this.device('key'); });
-    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.touch.b = 0; this.touch.x = this.touch.y = 0; });
+    this.opt = opt; this.keys = new Set(); this.nav = []; this.two = false; this.padPrev = {}; this.rep = {}; this.last = 'none'; this.touch = { x: 0, y: 0, b: 0 }; this.hit = new Set(); this.tap = 0; this.seen = false; this.capture = null; this.onDevice = () => {};
+    addEventListener('keydown', (e) => { if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (K1[k] || K2[k] || NAV[k]) e.preventDefault(); if (!e.repeat) { this.keys.add(k); this.hit.add(k); } if (NAV[k]) this.nav.push({ k: NAV[k], p: K2[k] !== undefined && this.two ? 1 : 0, src: 'key', code: k }); this.device('key'); });
+    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.flush(true); this.touch.b = 0; this.touch.x = this.touch.y = 0; });
     addEventListener('gamepadconnected', (e) => { this.onPad && this.onPad(e.gamepad, true); }); addEventListener('gamepaddisconnected', (e) => { this.onPad && this.onPad(e.gamepad, false); });
   }
   device(d) { if (this.last !== d) { this.last = d; this.onDevice(d); } }
@@ -46,14 +46,16 @@ export class Input {
     });
   }
   takeNav() { const n = this.nav; this.nav = []; return n; }
-  kb(map) { let x = 0, y = 0, b = 0; for (const k of this.keys) { const m = map[k]; if (!m) continue; if (m === 'l') x--; else if (m === 'r') x++; else if (m === 'u') y++; else if (m === 'd') y--; else b |= m; } return { x, y, b }; }
+  // A tap shorter than one frame still counts: it is remembered until the fight has read it once
+  flush(all) { if (all || this.seen) { this.hit.clear(); this.tap = 0; this.seen = false; } }
+  kb(map) { let x = 0, y = 0, b = 0; for (const k in map) { if (!this.keys.has(k) && !this.hit.has(k)) continue; const m = map[k]; if (m === 'l') x--; else if (m === 'r') x++; else if (m === 'u') y++; else if (m === 'd') y--; else b |= m; } return { x, y, b }; }
   // Who holds what. One player: every device drives P1.
   // Two players: 2 pads = P1/P2. 1 pad = P1, and P2 gets the touchscreen or the arrow keys.
   read(pl) {
-    const src = [], ps = this.padState || [];
-    if (!this.two) { if (pl === 0) { src.push(this.kb(K1), this.kb(K2), this.touch); ps.forEach((s) => src.push(s)); } }
-    else if (pl === 0) { src.push(this.kb(K1)); if (ps[0]) src.push(ps[0]); else src.push(this.touch); }
-    else { src.push(this.kb(K2)); if (ps[1]) src.push(ps[1]); else if (ps[0]) src.push(this.touch); }
+    const src = [], ps = this.padState || [], touch = this.tap ? { ...this.touch, b: this.touch.b | this.tap } : this.touch; this.seen = true;
+    if (!this.two) { if (pl === 0) { src.push(this.kb(K1), this.kb(K2), touch); ps.forEach((s) => src.push(s)); } }
+    else if (pl === 0) { src.push(this.kb(K1)); if (ps[0]) src.push(ps[0]); else src.push(touch); }
+    else { src.push(this.kb(K2)); if (ps[1]) src.push(ps[1]); else if (ps[0]) src.push(touch); }
     const o = { x: 0, y: 0, b: 0 }; for (const s of src) { if (!o.x) o.x = Math.sign(s.x); if (!o.y) o.y = Math.sign(s.y); o.b |= s.b; } return o;
   }
   rumble(pl, mag, ms) {
@@ -80,7 +82,7 @@ export class TouchPad {
       else { let best = null, bd = 1e9; for (const q of this.btns) { const d = Math.hypot(p.x - q.x, p.y - q.y) / q.r; if (d < bd) { bd = d; best = q; } } if (best && bd < 1.45) b |= best.bit; }
     }
     if (!stick) { this.base.classList.remove('on'); this.nub.style.transform = ''; this.base.style.left = this.base.style.top = ''; }
-    Object.assign(this.in.touch, { x, y, b }); for (const q of this.btns) q.el.classList.toggle('dn', !!(b & q.bit));
+    Object.assign(this.in.touch, { x, y, b }); this.in.tap |= b; for (const q of this.btns) q.el.classList.toggle('dn', !!(b & q.bit));
   }
   release() { this.ptr.clear(); this.calc(); }
 }

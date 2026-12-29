@@ -3,21 +3,21 @@ import { skeleton, spine, weigh, owner, place, swing, face, muzzlePaint, K, GUM,
 const { abs, hypot, exp, sin, cos, PI, max, min, floor } = Math;
 
 // shared build: coat, optional clothes (tight shells grown from the body), head at finer resolution
-function assemble(id, p, sc, q, t, { paint, headPaint, clothes = [], bits, eyes, hBody = 0.0135, hHead = 0.0075 }) {
+function assemble(id, p, sc, q, t, { paint, headPaint, clothes = [], bits, eyes = {}, hBody = 0.0135, hHead = 0.0075, hFeet = 0.0078, hEye = 0.0036, lite = false }) {
   const { b, dims } = skeleton(p), md = new Model(id, dims, b), pl = place(p), w = weigh(sc), f = (x, y, z) => sc.d(x, y, z);
-  const [hx, hy] = p.head, h = p.hs, nx = hx - p.neck[0], ny = hy - p.neck[1], nl = hypot(nx, ny), cutAt = p.cutAt ?? 0.7;
+  const lap = lite ? 1 : 0, [hx, hy] = p.head, h = p.hs, nx = hx - p.neck[0], ny = hy - p.neck[1], nl = hypot(nx, ny), cutAt = p.cutAt ?? 0.7;
   const side = (x, y) => ((x - p.neck[0]) * nx + (y - p.neck[1]) * ny) / (nl * nl) - cutAt; // >0 is head
   const low = (x, y, z) => y < p.lowY && abs(z) > 0.02, eyeAt = (x, y, z) => { const e = p.eye; return hypot(x - hx - e[0] * h, y - hy - e[1] * h, abs(z) - e[2] * h) - p.er * h * 1.75; };
   const cf = (x, y, z) => { let d = 9; for (const c of clothes) d = min(d, c.f(x, y, z)); return d; }, all = (x, y, z) => min(f(x, y, z), clothes.length ? cf(x, y, z) : 9), bare = (x, y, z) => !clothes.some((c) => c.f.region && c.f.region(x, y, z) < -0.03 && (!c.lo || (x > c.lo[0] && x < c.hi[0])));
   const pt = (x, y, z, ...n) => paint(x, y, z, n, owner(sc, x, y, z)), hp = (x, y, z, ...n) => { const o = owner(sc, x, y, z), [X, Y, Z] = pl.L(x, y, z); if (o === 'nose') return [...rgb(p.noseCol || 0x1c1614), 0]; const m = muzzlePaint(p, q, X, Y, Z, n); if (m !== null && o !== 'ear') return [...rgb(m), 0]; const c = headPaint(X, Y, Z, n, o, x, y, z), k = o === 'ear' ? 1 : sm(0, 0.35, side(x, y)); if (k >= 1) return c; const b = paint(x, y, z, n, o); return [...mixc(b, c, k), lerp(b[3], c[3], k)]; };
   const lo = p.lo || [-0.95, -0.01, -0.36], hi = p.hi || [0.36, 1.25, 0.36], ao = all;
   const sink = (x, y, z) => max(sm(0, 0.06, side(x, y)), abs(z) > 0.02 ? sm(p.lowY + 0.002, p.lowY - 0.012, y) : 0) * 0.007;
-  md.layer('body', { f, sink, lo, hi, h: hBody, ao, keep: (x, y, z) => side(x, y) < 0.09 && !low(x, y + 0.012, z) && bare(x, y, z), weights: w, paint: pt });
-  md.layer('feet', { f, lo: [lo[0], -0.01, lo[2]], hi: [0.2, p.lowY + 0.02, hi[2]], h: 0.0078, ao, keep: (x, y, z) => low(x, y - 0.002, z) && bare(x, y, z), weights: w, paint: pt });
-  const hl = pl.P([-0.17, -0.2, -0.17]), hh = pl.P([p.noseX + 0.04, p.earTop + 0.03, 0.17]); hl[2] = -p.headW * h; hh[2] = p.headW * h; md.layer('head', { f, lo: hl, hi: hh, h: hHead, ao, keep: (x, y, z) => side(x, y) > -0.01 && eyeAt(x, y, z) > -0.004 && bare(x, y, z), weights: w, paint: hp, ne: 0.0028 });
-  const e = p.eye; for (const k of [-1, 1]) { const c = pl.P([e[0], e[1], e[2] * k]), r = p.er * h * 2.1; md.layer('eye', { f, lo: c.map((v) => v - r), hi: c.map((v) => v + r), h: 0.0036, ao: f, keep: (x, y, z) => eyeAt(x, y, z) < 0.004 && z * k > 0, weights: w, paint: hp, ne: 0.0018, aoK: 0.5 }); }
+  md.layer('body', { f, sink, lo, hi, h: hBody, ao, keep: (x, y, z) => side(x, y) < 0.09 + lap * 0.07 && !low(x, y + 0.012 + lap * 0.012, z) && bare(x, y, z), weights: w, paint: pt });
+  md.layer('feet', { f, lo: [lo[0], -0.01, lo[2]], hi: [0.2, p.lowY + 0.02, hi[2]], h: hFeet, ao, keep: (x, y, z) => low(x, y - 0.002 - lap * 0.011, z) && bare(x, y, z), weights: w, paint: pt });
+  const hl = pl.P([-0.17, -0.2, -0.17]), hh = pl.P([p.noseX + 0.04, p.earTop + 0.03, 0.17]); hl[2] = -p.headW * h; hh[2] = p.headW * h; md.layer('head', { f, lo: hl, hi: hh, h: hHead, ao, keep: (x, y, z) => side(x, y) > -0.01 - lap * 0.05 && eyeAt(x, y, z) > -0.004 - lap * 0.006 && bare(x, y, z), weights: w, paint: hp, ne: 0.0028 });
+  const e = p.eye; for (const k of [-1, 1]) { const c = pl.P([e[0], e[1], e[2] * k]), r = p.er * h * 2.1; md.layer('eye', { f, lo: c.map((v) => v - r), hi: c.map((v) => v + r), h: hEye, ao: f, keep: (x, y, z) => eyeAt(x, y, z) < 0.004 + lap * 0.005 && z * k > 0, weights: w, paint: hp, ne: 0.0018, aoK: 0.5 }); }
   for (const c of clothes) md.layer(c.name || 'cloth', { f: c.f, lo: c.lo || lo, hi: c.hi || hi, h: c.h || 0.0125, ao, keep: (x, y, z) => f(x, y, z) > -0.003, weights: c.weights || w, paint: c.paint, ne: 0.003 });
-  face(md, p, q, eyes); claws(md, p, t, eyes.claw); if (bits) bits(md, pl); return md;
+  face(md, p, q, { ...eyes, lite }); if (!lite) claws(md, p, t, eyes.claw); if (bits) bits(md, pl); return md;
 }
 // clothes helpers
 const shell = (sc, off, region, k = 0.006) => Object.assign((x, y, z) => smax(sc.base(x, y, z) - off(x, y, z), region(x, y, z), k), { region });
@@ -52,7 +52,7 @@ export function kazoomi() {
   const knot = new Sculpt(); knot.add(ell([-0.35, 0.565, 0.128], [0.026, 0.022, 0.018], { k: 0.01 }), cone([-0.35, 0.555, 0.134], [-0.385, 0.42, 0.142], 0.016, 0.019, { k: 0.01, fz: 0.45 }), cone([-0.348, 0.555, 0.132], [-0.318, 0.405, 0.15], 0.016, 0.019, { k: 0.01, fz: 0.45 })); clothes.push({ name: 'knot', h: 0.0062, lo: [-0.42, 0.37, 0.09], hi: [-0.28, 0.61, 0.19], f: (x, y, z) => knot.d(x, y, z), weights: (x) => T(x), paint: (x, y, z) => [...(y < 0.435 && y > 0.422 ? rgb(0xb3201a) : mul(0x1b191f, 1 + 0.3 * noise(x * 90, y * 20, z * 90))), 0.5] });
   return assemble('kazoomi', p, sc, q, t, { paint: (x, y, z, n, o) => { const c = coat(x, y, z, n, o); return scar(x, y, z) ? [...mul(0x8a3b2c, 0.95), 0.2] : c; }, headPaint: hc, clothes, eyes: { iris: 0x5e2f12, lid: O } });
 }
-export { assemble, shell, strap, folds };
+export { assemble, shell, strap, folds, trunk, run, jit, earIn, pinkEar, kerchief };
 
 // trunk built from a few numbers; each breed overrides what makes it itself
 const trunk = (T, N, p, o) => {

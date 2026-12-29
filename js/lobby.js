@@ -20,9 +20,9 @@ export class Lobby {
     const n = noise(256, 10, 5, 4); // buttoned velvet
     this.beds = [0xc8281e, 0x2a6ad0].map((c) => { const k = new Kit(); k.add('paint', grid(72, 20, (u, v) => { const a = u * 6.2832, b = v * 6.2832, f = 0.21 + 0.022 * Math.cos(a * 14), R = 1.02 + Math.cos(b) * f; return [Math.cos(a) * R, 0.17 + Math.sin(b) * f * 0.74, -Math.sin(a) * R]; }), (x, y, z, nx, ny) => mix(mix(c, 0x000000, 0.65), mix(c, 0x000000, 0.12), ny * 0.5 + 0.5)).add('matte', lathe([[0.001, 0.14], [0.6, 0.13], [0.95, 0.1]], 40), (x, y, z) => mix(0xd8c4a8, 0xfff6e6, n[(((z * 60) | 0) & 255) * 256 + (((x * 60) | 0) & 255)] * 1.2)); for (let i = 0; i < 14; i++) { const a = ((i + 0.5) / 14) * 6.2832; k.add('gold', ball(0.022, 0.022, 0.022, 10), 0xffffff, { m: M.t(Math.cos(a) * 1.225, 0.19, Math.sin(a) * 1.225) }); } k.add('gold', box(0.5, 0.13, 0.03, 0.012), 0xffffff, { m: M.trs([0, 0.18, 1.245], [-0.12, 0, 0]) }); const m = k.build(stock()); s.add(m); return m; });
   }
-  set(i, id) {
-    const cur = this.slots[i]; if (cur && cur.id === id) return; if (cur) this.scene.remove(cur.rig.root, cur.rig.shadow); if (!id) { this.slots[i] = null; this.lods(); return; }
-    const k = id + i, rig = this.cache[k] || (this.cache[k] = new Rig(id, { alt: i === 1 && this.slots[0] && this.slots[0].id === id })); const c = ROSTER.find((r) => r.id === id); this.scene.add(rig.root, rig.shadow); this.slots[i] = { id, rig, c, pose: Float32Array.from(STANCES[c.stance]), win: 0, spin: 1.2, on: false }; this.lods();
+  set(i, id, shut = false) {
+    const cur = this.slots[i]; if (cur && cur.id === id) { cur.shut = shut; return; } if (cur) this.scene.remove(cur.rig.root, cur.rig.shadow); if (!id) { this.slots[i] = null; this.lods(); return; }
+    const k = id + i, rig = this.cache[k] || (this.cache[k] = new Rig(id, { alt: i === 1 && this.slots[0] && this.slots[0].id === id })); const c = ROSTER.find((r) => r.id === id); this.scene.add(rig.root, rig.shadow); this.slots[i] = { id, rig, c, pose: Float32Array.from(STANCES[c.stance]), win: 0, spin: 1.2, on: false, shut }; this.lods();
   }
   lods() { this.scene.userData.rigs = this.slots.filter(Boolean).map((q) => q.rig); }
   cheer(i) { if (this.slots[i]) this.slots[i].on = true; }
@@ -33,9 +33,9 @@ export class Lobby {
     this.slots.forEach((q, i) => {
       const x = i ? X : -X, B = this.beds[i]; B.position.x = x; B.scale.setScalar(port ? 0.55 : 0.76); B.visible = !!q; if (!q) return; q.win += ((q.on ? 1 : 0) - q.win) * 0.14; q.spin *= 0.9;
       const S = STANCES[q.c.stance], b = Math.sin(this.t * 3.4 + i), idle = mk(S); idle[OFF.hip + 1] += b * 0.01; idle[OFF.sh] += b * 0.012; idle[OFF.hd] += b * 0.03;
-      const w = mk(S, LOOPS[q.c.win](this.t)), o = this.tmp || (this.tmp = new Float32Array(POSE_LEN)); lerpPose(o, idle, w, q.win); q.rig.apply(o, { time: this.t, wag: q.on ? 11 : 4 });
+      const w = mk(S, LOOPS[q.c.win](this.t)), o = this.tmp || (this.tmp = new Float32Array(POSE_LEN)); lerpPose(o, idle, w, q.win); q.rig.apply(o, { time: this.t, wag: q.on ? 11 : 4 }); q.rig.mat.color.copy(q.rig.baseCol).multiplyScalar(q.shut ? 0.012 : 1); // locked: an outline and a tail
       // models stand with their front paws at the origin: shift so the middle of the body sits on the bed
-      const a = (i ? Math.PI + 0.62 : -0.62) + (i ? -1 : 1) * q.spin * 1.6 + Math.sin(this.t * 0.7 + i) * 0.12, k = port ? 0.8 : 1.08, R = q.rig.root; R.scale.setScalar(k); R.position.set(x + Math.cos(a) * 0.4 * k, (port ? 0.55 : 0.76) * 0.14, -Math.sin(a) * 0.4 * k); R.rotation.y = a; R.updateMatrixWorld(true); q.rig.updateShadow(0.3, 0.2, (port ? 0.55 : 0.76) * 0.14 + 0.012);
+      const a = (i ? Math.PI + 0.62 : -0.62) + (i ? -1 : 1) * q.spin * 1.6 + Math.sin(this.t * 0.7 + i) * 0.12, k = (port ? 0.8 : 1.08) * (0.35 + 0.65 * (q.c.size || 1)), R = q.rig.root; R.scale.setScalar(k); R.position.set(x + Math.cos(a) * 0.4 * k, (port ? 0.55 : 0.76) * 0.14, -Math.sin(a) * 0.4 * k); R.rotation.y = a; R.updateMatrixWorld(true); q.rig.updateShadow(0.3, 0.2, (port ? 0.55 : 0.76) * 0.14 + 0.012);
     });
   }
   render() { this.screen.mat.uniforms.flash.value.w = 0; this.screen.render(this.scene, this.cam); }

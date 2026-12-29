@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>judges (dev)</title><body style="margin:0;background:#556"><script type="module">
+// ?c=ids&v=front,three,side,head,headf,back&p=pose&n=score&cols=N  -- close look at the seated judges
+import * as THREE from '../vendor/three.min.js'; THREE.ColorManagement.enabled=false;
+import { loadModels } from '../js/models.js'; import { Sitter } from '../js/sitter.js'; import { shared } from '../js/tex.js'; shared.snap.value=0;
+const q=new URLSearchParams(location.search), ids=(q.get('c')||'barkworth,reginald,purr').split(','), vs=(q.get('v')||'front,three,head').split(','), ps=(q.get('p')||'rest').split(','); await loadModels(ids);
+const POSE={ rest:{}, sign:{ R:[.3,1.1,.34], Rr:[0,0,.1], smile:.6, nod:-.05 }, laugh:{ jaw:1, smile:1, brow:1, nod:-.2, lean:-.1 }, frown:{ smile:-1, brow:-1, nod:.2, tilt:.1 }, look:{ yaw:.7, nod:.15, R:[.36,.83,.05], Rr:[0,.5,-.2] }, blink:{ lids:1 } };
+const W=innerWidth,H=innerHeight,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.outputColorSpace=THREE.LinearSRGBColorSpace; r.setSize(W,H); r.setScissorTest(true); document.body.append(r.domElement);
+const S=new THREE.Scene(); S.background=new THREE.Color(+('0x'+(q.get('bg')||'5a4a6c'))); S.add(new THREE.AmbientLight(0xffffff,1.25)); const d=new THREE.DirectionalLight(0xfff0dd,2.3); S.add(d,d.target); const d2=new THREE.DirectionalLight(0x88aaff,.8); S.add(d2);
+const n=ids.length*vs.length*ps.length, cols=+q.get('cols')||Math.min(n,3), rows=Math.ceil(n/cols); let k=0;
+for(const id of ids) for(const pn of ps){ const g=new Sitter(id,'#6a2a86'); S.add(g.root); g.hold(pn==='sign'?'sign':'pen'); g.score(q.get('n')||8); g.tick(9,POSE[pn],0,50); g.blink=2; g.tick(.001,POSE[pn],0,50); g.root.updateMatrixWorld(true); const hy=g.dims.tall, z=+q.get('z')||1;
+ for(const v of vs){ const X=k%cols,Y=Math.floor(k/cols); k++; const cam=new THREE.PerspectiveCamera(22,(W/cols)/(H/rows),.05,60), h=v.startsWith('head'), c=h?new THREE.Vector3(.05,hy-.01,0):new THREE.Vector3(.08,.98,0), a={side:0,three:.8,front:1.57,back:-1.2,top:1.57,head:.8,headf:1.5,heads:0,hands:1.57}[v]??0, D=(h?.95:v==='hands'?1.2:2.4)/z; if(v==='hands')c.set(.35,.82,0); cam.position.set(c.x+Math.sin(a)*D,c.y+(v==='top'||v==='hands'?D*.7:h?.02:.12),c.z+Math.cos(a)*D); cam.lookAt(c); cam.updateMatrixWorld(); d.position.set(Math.sin(a+.6)*4,4.4,Math.cos(a+.6)*4); d2.position.set(Math.sin(a+3)*4,2,Math.cos(a+3)*4); r.setViewport(X*W/cols,H-(Y+1)*H/rows,W/cols,H/rows); r.setScissor(X*W/cols,H-(Y+1)*H/rows,W/cols,H/rows); r.render(S,cam); }
+ S.remove(g.root); }
+document.title='ready';
+</script>

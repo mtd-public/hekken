@@ -24,6 +24,8 @@ function fxAtlas() { // 128 px a tile, drawn on a 32-unit grid
     at(16, () => { g.fillStyle = '#fff'; g.fillRect(-10, -14, 20, 28); g.fillStyle = 'rgba(40,60,110,.55)'; g.fillRect(-7, -11, 9, 2); for (let i = 0; i < 9; i++) g.fillRect(-7, -6 + i * 2, 14 - (i * 5) % 6, 0.8); });
   }), { wrap: false, aniso: 1 });
 }
+let shot; // the headshot itself, signed
+const photo = () => shot ||= (() => { const im = new Image(), t = tex(canvas(256, 304, (g) => { const q = g.createLinearGradient(0, 0, 0, 304); q.addColorStop(0, '#f2c84a'); q.addColorStop(1, '#a8541a'); g.fillStyle = q; g.fillRect(0, 0, 256, 304); }), { linear: true }); im.onload = () => { const g = t.image.getContext('2d'); g.drawImage(im, 0, 24, 256, 256); g.strokeStyle = '#1a2a8a'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(30, 272); g.bezierCurveTo(60, 220, 60, 320, 92, 262); g.bezierCurveTo(110, 232, 110, 300, 140, 268); g.bezierCurveTo(160, 250, 170, 292, 226, 250); g.stroke(); t.needsUpdate = true; }; im.src = new URL('../art/face-beagle.webp', import.meta.url).href; return t; })();
 class Pool {
   constructor(n, map, additive) {
     this.n = n; this.p = Array.from({ length: n }, () => ({ life: 0 })); this.i = 0;
@@ -49,6 +51,7 @@ class Pool {
 }
 const R = (a = 1, b = 0) => b + Math.random() * (a - b), S = (a) => (Math.random() * 2 - 1) * a;
 const tl = (n) => TILES.indexOf(n);
+export const warmUp = (ids) => { if (ids.includes('beagle')) photo(); }; // the headshot takes a moment to develop
 export class FX {
   constructor(scene) {
     this.scene = scene; const m = fxAtlas(); this.a = new Pool(160, m, true); this.n = new Pool(260, m, false); scene.add(this.a.mesh, this.n.mesh);
@@ -81,12 +84,19 @@ export class FX {
     if (type === 'duck') duck(k, 0.95, M.t(0, -0.2, 0));
     if (type === 'ice') for (const [x, y, z, a, b, l] of [[0, 0, 0, 0, 1.57, 0.42], [-0.1, 0.1, 0.1, 0.7, 1.2, 0.28], [-0.1, -0.1, -0.1, -0.7, 1.9, 0.28], [-0.12, 0.05, -0.14, -0.9, 1.4, 0.24], [-0.1, -0.12, 0.12, 0.8, 1.8, 0.24]]) k.add('gloss', lathe([[0.001, -l], [0.1, -l * 0.2], [0.13, 0], [0.09, l * 0.4], [0.001, l]], 6).toNonIndexed(), (X, Y, Z, nx, ny) => mix(0x4aa8f0, 0xf4fcff, ny * 0.5 + 0.55), { m: M.trs([x, y, z], [a, 0, -b]) }).add('glow', lathe([[0.001, -l * 0.7], [0.05, 0], [0.001, l * 0.7]], 6), 0xd8f6ff, { m: M.trs([x, y, z], [a, 0, -b]) });
     if (type === 'leash') { const s = ball(0.12, 0.12, 0.12, 24); k.add('matte', s, (x, y, z) => mix(0xc8f03a, 0xffffff, 1.6 - Math.abs(y - Math.sin(Math.atan2(z, x) * 2) * 0.06) * 90)); }
+    if (type === 'photo') { k.add('gloss', box(0.42, 0.54, 0.018, 0.004), 0xf8f8f4); const S = stock(), m = k.build(S), p = new THREE.Mesh(new THREE.PlaneGeometry(0.37, 0.44), new THREE.MeshBasicMaterial({ map: photo(), side: THREE.DoubleSide })), b = p.clone(); p.position.set(0, 0.025, 0.012); b.position.set(0, 0.025, -0.012); b.rotation.y = Math.PI; m.add(p, b); return m; }
+    if (type === 'fire' || type === 'roll') { const r = type === 'fire' ? 0.15 : 0.17; k.add('glow', ball(r, r, r, 26), (x, y, z) => mix(0xf0a020, 0xfff6c0, 1.6 - Math.abs(y - Math.sin(Math.atan2(z, x) * 2) * r * 0.5) * 60)); }
+    if (type === 'hair') { k.add('matte', ball(0.105, 0.09, 0.115, 16), 0x6e4a26); for (let i = 0; i < 90; i++) { const u = Math.acos(1 - 2 * ((i + 0.5) / 90)), a = i * 2.4, d = (e, q) => { const w = a + e, z = u + e * 0.7; return [Math.sin(z) * Math.cos(w) * q, Math.cos(z) * q * 0.86, Math.sin(z) * Math.sin(w) * q * 1.08]; }; k.add('matte', limb([d(0, 0.09), d(0.35, 0.135), d(0.9, 0.15 + (i % 5) * 0.012), d(1.35, 0.16 + (i % 7) * 0.014)], [0.014, 0.013, 0.009, 0.002], { n: 5, seg: 5 }), [0x9a6630, 0xc88a44, 0x6a4626, 0xe0b070, 0x4e3218][i % 5]); } k.add('gloss', ball(0.03, 0.024, 0.03, 8), 0xa8b860, { m: M.t(0.09, 0.07, 0.05) }).add('gloss', ball(0.022, 0.02, 0.024, 8), 0xb8c470, { m: M.t(-0.05, -0.08, 0.09) }); }
     const S = stock(), m = k.build(S); if (type === 'leash') { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5), basic({ color: 0xd8302a })); this.scene.add(l); m.userData.line = l; } return m;
   }
   syncProj(list, hand, t) {
-    for (const p of list) { let m = this.proj.get(p); if (!m) { m = this.projMesh(p.type); this.proj.set(p, m); this.scene.add(m); } m.position.set(p.x, p.y, p.z); m.rotation.y = -Math.atan2(p.dz, p.dx);
+    for (const p of list) { let m = this.proj.get(p); if (!m) { m = this.projMesh(p.type); if (p.ex) m.scale.setScalar(1.28); this.proj.set(p, m); this.scene.add(m); } m.position.set(p.x, p.y, p.z); m.rotation.y = -Math.atan2(p.dz, p.dx);
       if (p.type === 'ice') { m.rotation.x = t * 9; if (Math.random() < 0.8) this.a.add({ x: p.x + S(0.15), y: p.y + S(0.15), z: p.z + S(0.15), vy: -0.4, s: R(0.3, 0.12), life: 26, c: 0x9ae8ff, tile: tl('flake'), vr: 3 }); }
+      if (p.ex && Math.random() < 0.7) this.a.add({ x: p.x + S(0.14), y: p.y + S(0.14), z: p.z + S(0.14), vy: 0.7, s: R(0.34, 0.14), s1: 0.05, life: 18, c: Math.random() < 0.5 ? 0xffd040 : 0xff8a20, tile: tl('spark'), rot: R(6), vr: 4 });
       if (p.type === 'duck') m.rotation.z = Math.sin(t * 14) * 0.25;
+      if (p.type === 'photo') m.rotation.set(Math.sin(t * 5) * 0.2, m.rotation.y + Math.sin(t * 9) * 0.5, t * -11);
+      if (p.type === 'fire' || p.type === 'roll') { m.rotation.z = -t * (p.type === 'roll' ? 26 : 13); const back = p.type === 'roll' ? 0.1 : 0.05; for (let i = 0; i < 3; i++) this.a.add({ x: p.x - p.dx * back + S(0.09), y: p.y + S(0.1), z: p.z - p.dz * back + S(0.09), vx: -p.dx * 1.2, vy: 1.1, vz: -p.dz * 1.2, s: R(0.42, 0.16), s1: 0.05, life: 13, c: [0xc83a08, 0xe07010, 0xc89030][i], tile: tl('flame') }); this.a.add({ x: p.x, y: p.y, z: p.z, s: 1, s1: 0.8, life: 2, c: 0xff6a10, tile: tl('glow'), a: 0.45 }); if (p.type === 'roll' && Math.random() < 0.5) this.n.add({ x: p.x, y: 0.05, z: p.z, vy: 0.4, s: 0.3, s1: 0.7, life: 26, c: 0x3a322c, tile: tl('puff'), a: 0.4 }); }
+      if (p.type === 'hair') { m.rotation.set(t * 7, 0, t * 9); if (Math.random() < 0.35) this.n.add({ x: p.x, y: p.y - 0.1, z: p.z, vy: -0.6, g: 4, s: 0.09, life: 26, c: 0x9ab04a, tile: tl('puff'), a: 0.8 }); }
       if (p.type === 'leash') { const l = m.userData.line, h = hand(p.i); l.position.copy(h); l.lookAt(m.position); l.scale.z = h.distanceTo(m.position); m.rotation.z = t * 20; } }
     for (const [p, m] of this.proj) if (!list.includes(p)) { this.scene.remove(m); if (m.userData.line) this.scene.remove(m.userData.line); this.proj.delete(p); }
   }

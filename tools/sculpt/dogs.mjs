@@ -79,20 +79,20 @@ function head(p, q) {
 }
 // eyeballs, eyelids for blinks and KOs, teeth, tongue
 export function eyeballs(md, p, o) {
-  const { P } = place(p), h = p.hs, e = p.eye, B = ballMesh(20, 16), er = p.er * h;
+  const { P } = place(p), h = p.hs, e = p.eye, B = o.lite ? ballMesh(12, 9) : ballMesh(20, 16), BE = o.fine ? ballMesh(44, 34) : B, er = p.er * h;
   for (const k of [-1, 1]) {
     const a = (p.look ?? (p.gaze ?? 0.45) * 0.82) * k, gx = cos(a), gz = sin(a), gy = 0.03, c = rgb(o.iris);
-    md.bit(B, { at: P([e[0], e[1], e[2] * k]), s: [er, er, er], bone: 'eyes', col: (x, y, z) => { const d = Math.acos(clamp(x * gx + y * gy + z * gz, -1, 1)), I = o.irisR ?? 0.62; if (o.dead) return d < 0.5 ? [255, 252, 238] : mul(0xe9e4d0, 1 - 0.3 * sm(0.6, 1.2, d)); if (d < I * 0.47) return 0x070505; if (d < I) { const t = (d - I * 0.47) / (I * 0.53), n = 0.86 + 0.28 * noise(Math.atan2(y - gy, z - gz) * 5, 3, k); return mul(mixc(c, mul(c, 0.32), sm(0.62, 1, t)), n * (1.12 - 0.35 * sm(-0.2, 0.6, y))); } return mul(o.white || 0xe8dccb, 0.9 - 0.45 * sm(I, I + 0.45, d)); } });
+    md.bit(BE, { at: P([e[0], e[1], e[2] * k]), s: [er, er, er], bone: 'eyes', col: (x, y, z) => { const d = Math.acos(clamp(x * gx + y * gy + z * gz, -1, 1)), I = o.irisR ?? 0.62; if (o.slit && d < I && abs(x * gz - z * gx) < 0.13) return 0x070505; if (o.dead) return d < 0.5 ? [255, 252, 238] : mul(0xe9e4d0, 1 - 0.3 * sm(0.6, 1.2, d)); if (d < I * 0.47) return 0x070505; if (d < I) { const t = (d - I * 0.47) / (I * 0.53), n = 0.86 + 0.28 * noise(Math.atan2(y - gy, z - gz) * 5, 3, k); return mul(mixc(c, mul(c, 0.32), sm(0.62, 1, t)), n * (1.12 - 0.35 * sm(-0.2, 0.6, y))); } return mul(o.white || 0xe8dccb, 0.9 - 0.45 * sm(I, I + 0.45, d)); } });
     const hl = [gx * 0.93, 0.36, gz * 0.93 + 0.13 * k * 0.2], hn = hypot(...hl); if (!o.dead) md.bit(ballMesh(6, 5), { at: P([e[0] + (hl[0] / hn) * p.er * 0.985, e[1] + (hl[1] / hn) * p.er * 0.985, e[2] * k + (hl[2] / hn) * p.er * 0.985]), s: [er * 0.13, er * 0.15, er * 0.13], bone: 'eyes', col: 0xffffff });
     md.bit(B, { at: P([e[0], e[1], e[2] * k]), s: [er * 1.045, er * 1.045, er * 1.045], bone: 'lids', col: (x, y) => (abs(y + 0.12) < 0.09 ? rgb(K) : mul(o.lid, 0.92 + 0.12 * y)) });
   }
 }
 export function face(md, p, q, o = {}) {
   eyeballs(md, p, o); const { P } = place(p), J = (v) => P(swing(p, v)), h = p.hs;
-  const c = lathe([[0, 1], [0.35, 0.92], [0.75, 0.5], [1, 0.05]], 7), u = q.my1 ?? q.my - 0.012, tooth = (at, len, w, up, bone, lean = 0) => md.bit(c, { at, rot: [0, 0, up ? -p.gape * 0 - 0.15 + lean : PI + 0.12 + lean], s: [w * h, len * h, w * 0.8 * h], col: (x, y) => mul(TOOTH, 0.84 + 0.18 * y), bone });
+  const c = lathe([[0, 1], [0.35, 0.92], [0.75, 0.5], [1, 0.05]], 7), u = q.my1 ?? q.my - 0.012, tooth = (at, len, w, up, bone, lean = 0) => (!o.lite || len > 0.015) && md.bit(c, { at, rot: [0, 0, up ? -p.gape * 0 - 0.15 + lean : PI + 0.12 + lean], s: [w * h, len * h, w * 0.8 * h], col: (x, y) => mul(TOOTH, 0.84 + 0.18 * y), bone });
   const ty = u - q.mr[1] * 0.8, tx = q.ml - 0.006, tz = q.mr[1] * q.mz * 0.56; if (!o.under) for (const k of [-1, 1]) { tooth(P([tx, ty, tz * k]), 0.024 * (o.fang ?? 1), 0.0046, 0, 'head'); for (let i = 0; i < 5; i++) tooth(P([tx - 0.016 - i * 0.0135, ty + 0.001 - i * 0.0012, tz * k * (1.04 + i * 0.09)]), 0.009 + 0.0012 * i, 0.0048, 0, 'head'); for (const z of [0.25, 0.68]) tooth(P([tx + q.mr[1] * 0.34, ty + 0.001, tz * z * k]), 0.009, 0.0034, 0, 'head'); }
   const jy = q.jy + q.jr[1] * 0.72, jx = q.jl + q.jr[1] * 0.1, jz = q.jr[1] * q.jz * 0.6; for (const k of [-1, 1]) { tooth(J([jx, jy, jz * k]), 0.021 * (o.fangLow ?? 1), 0.0044, 1, 'jaw', -p.gape); for (let i = 0; i < 5; i++) tooth(J([jx - 0.015 - i * 0.0135, jy, jz * k * (1.02 + i * 0.07)]), 0.0085, 0.0045, 1, 'jaw', -p.gape); for (const z of [0.25, 0.7]) tooth(J([jx + q.jr[1] * 0.42, jy - 0.001, jz * z * k]), 0.008, 0.0032, 1, 'jaw', -p.gape); }
-  const tl = (q.jl + 0.02) * 0.52; md.bit(ballMesh(16, 12), { at: J([q.jl * 0.55, q.jy + q.jr[1] * 0.75, 0]), rot: [0, 0, -p.gape - 0.02], s: [tl * h, 0.0065 * h, q.jr[1] * q.jz * 0.82 * h], bone: 'jaw', col: (x, y, z) => mul(TONGUE, 0.86 + 0.14 * y - 0.2 * g1(z, 0, 0.14) * (y > 0)) });
+  const tl = (q.jl + 0.02) * 0.52; md.bit(o.lite ? ballMesh(9, 6) : ballMesh(16, 12), { at: J([q.jl * 0.55, q.jy + q.jr[1] * 0.75, 0]), rot: [0, 0, -p.gape - 0.02], s: [tl * h, 0.0065 * h, q.jr[1] * q.jz * 0.82 * h], bone: 'jaw', col: (x, y, z) => mul(TONGUE, 0.86 + 0.14 * y - 0.2 * g1(z, 0, 0.14) * (y > 0)) });
 }
 // shared mouth and rim painting for heads
 export function muzzlePaint(p, q, x, y, z, n) {

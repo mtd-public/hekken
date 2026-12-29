@@ -11,7 +11,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const FLIPY = new Q().setFromAxisAngle(new V(0, 1, 0), Math.PI), XO = -0.1;
 
 // bone at `from`, +y pointing back up the limb, +x towards the pole (or away from it for forelegs)
-function orient(node, from, to, pole, s, back) {
+export function orient(node, from, to, pole, s, back) {
   const y = v1.subVectors(from, to).normalize(), x = v2.copy(pole).addScaledVector(y, -pole.dot(y)); if (x.lengthSq() < 1e-6) x.set(0, 0, 1); x.normalize();
   m1.makeBasis(x, y, v3.crossVectors(x, y)); node.quaternion.setFromRotationMatrix(m1); if (back) node.quaternion.multiply(FLIPY); node.position.copy(from); node.scale.set(1, s, 1);
 }
@@ -51,9 +51,9 @@ export class Rig {
     orient(A, a, j, perp, s, back); orient(B, j, end, perp, s, back); return end;
   }
   apply(p, { time = 0, wag = 3, dt = 1 / 60 } = {}) {
-    const d = this.dims, n = this.n, L = this.L, A = this.A, B = d.B, g = (k, i = 0) => p[F[k] + i], arm = d.upper + d.fore;
+    const g = (k, i = 0) => p[F[k] + i], st = g('st'), d = this.dims, n = this.n, L = this.L, A = this.A, B = d.B + st, arm = d.upper + d.fore; n.chest.position.x = n.chest.userData.r.x + st;
     // where do the paws want to be?
-    const pawF = ['lh', 'rh'].map((h, i) => new V(this.fr[i].x + g(h, 0) * this.Ux, g(h, 1) * A, this.fr[i].z + g(h, 2) * A)), pawR = ['lf', 'rf'].map((h, i) => new V(this.rr[i].x + g(h, 0) * this.Lx, g(h, 1) * L, this.rr[i].z + g(h, 2) * L));
+    const pawF = ['lh', 'rh'].map((h, i) => new V(this.fr[i].x + st + g(h, 0) * this.Ux, g(h, 1) * A, this.fr[i].z + g(h, 2) * A)), pawR = ['lf', 'rf'].map((h, i) => new V(this.rr[i].x + g(h, 0) * this.Lx, g(h, 1) * L, this.rr[i].z + g(h, 2) * L));
     const hipY = L * g('hip', 1), shY = A * g('sh', 0), pitch = Math.asin(clamp((shY - hipY) / B, -0.97, 0.97)), arch = g('ch'), yaw = g('sh', 1); let hipX = -this.Bx + g('hip') * this.Bx;
     // short legs lean the whole body into a swipe or a kick
     const sx = hipX + Math.cos(pitch) * B; let push = 0; for (const t of pawF) if (t.y > 0.2 * A && t.x > sx) push = Math.max(push, Math.hypot(t.x - sx, t.y - shY) - (arm + d.hand * 0.55)); for (const t of pawR) if (t.y > 0.2 * L && t.x < hipX) push = Math.min(push, -(Math.hypot(t.x - hipX, t.y - hipY) - (d.thigh + d.shin + d.ankle * 0.5))); hipX += clamp(push, -0.4 * B, 0.45 * B);
