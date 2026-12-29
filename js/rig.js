@@ -1,181 +1,97 @@
-// Rigid-segment puppet (the way arcade boards did it) with two-bone IK.
+// Skinned four-legged rig: spine chain, absolute head aim, two-bone IK on every leg.
+// Bind space is the breed's natural stance: nose +x, ground at y = 0, shoulders above x = 0.
 import * as THREE from '../vendor/three.min.js';
-import { BUILD } from './models.js';
+import { model, fighterMaterial } from './models.js';
 import { OFF as F, POSE_LEN } from './pose.js';
-import { atlasTex, lambert, canvas, tex } from './tex.js';
 
-const V = THREE.Vector3;
-const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), v6 = new V();
-const m1 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
-const cache = {};
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
+const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), v6 = new V(), m1 = new M4(), q1 = new Q(), q2 = new Q(), e1 = new THREE.Euler();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const FLIPY = new Q().setFromAxisAngle(new V(0, 1, 0), Math.PI), XO = -0.1;
 
-function badgeTex() {
-  return tex(canvas(32, 44, (g) => {
-    g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 32, 44); g.fillStyle = '#c81e24'; g.fillRect(0, 0, 32, 10);
-    g.fillStyle = '#fff'; g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('VISITOR', 16, 8);
-    g.fillStyle = '#e3ab87'; g.fillRect(10, 14, 12, 14); g.fillStyle = '#4a2f1f'; g.fillRect(10, 13, 12, 4);
-    g.fillStyle = '#111'; g.fillRect(12, 19, 3, 2); g.fillRect(17, 19, 3, 2); g.fillRect(4, 33, 24, 2); g.fillRect(4, 38, 16, 2);
-    g.strokeStyle = '#c81e24'; g.lineWidth = 3; g.beginPath(); g.moveTo(3, 40); g.lineTo(29, 13); g.stroke();
-  }));
+// bone at `from`, +y pointing back up the limb, +x towards the pole (or away from it for forelegs)
+function orient(node, from, to, pole, s, back) {
+  const y = v1.subVectors(from, to).normalize(), x = v2.copy(pole).addScaledVector(y, -pole.dot(y)); if (x.lengthSq() < 1e-6) x.set(0, 0, 1); x.normalize();
+  m1.makeBasis(x, y, v3.crossVectors(x, y)); node.quaternion.setFromRotationMatrix(m1); if (back) node.quaternion.multiply(FLIPY); node.position.copy(from); node.scale.set(1, s, 1);
 }
-function patchTex() {
-  return tex(canvas(64, 48, (g) => {
-    g.fillStyle = '#5f6672'; g.fillRect(0, 0, 64, 48); g.fillStyle = '#fff'; g.textAlign = 'center';
-    g.font = 'bold 13px sans-serif'; g.fillText('OPEN TO', 32, 18); g.fillStyle = '#7ee06a'; g.fillText('WALKIES', 32, 36);
-  }));
-}
-
 export class Rig {
   constructor(id, { alt = false, shadow = true } = {}) {
-    const def = cache[id] || (cache[id] = (() => {
-      const { b, dims } = BUILD[id](); const geos = {};
-      for (const k in b) if (b[k].p.length) geos[k] = b[k].build();
-      return { geos, dims };
-    })());
-    this.id = id; this.dims = def.dims;
-    const d = this.dims;
-    this.L = d.thigh + d.shin + d.ankle; this.A = d.upper + d.fore;
-    this.mat = lambert({ map: atlasTex(), vertexColors: true, flatShading: false, emissive: 0x000000, transparent: false });
-    if (alt) this.mat.color.setRGB(0.72, 0.82, 1.06); // mirror-match tint
-    this.baseCol = this.mat.color.clone();
-    this.root = new THREE.Group(); this.body = new THREE.Group(); this.inner = new THREE.Group();
-    this.root.add(this.body); this.body.add(this.inner); this.body.rotation.order = 'YZX';
-    this.n = {}; this.meshes = [];
-    const add = (k, parent, pos) => {
-      const g = new THREE.Group(); if (pos) g.position.set(...pos); parent.add(g); this.n[k] = g;
-      if (def.geos[k]) { const m = new THREE.Mesh(def.geos[k], this.mat); g.add(m); this.meshes.push(m); g.userData.mesh = m; }
-      return g;
-    };
-    const hips = add('hips', this.inner), chest = add('chest', hips, [0, d.pelvisH, 0]);
-    hips.rotation.order = chest.rotation.order = 'YZX';
-    const head = add('head', chest, [0, d.chestH + d.neckH, 0]); head.rotation.order = 'YZX'; head.scale.setScalar(d.hs || 1);
-    add('jaw', head, d.jawAt); add('eyes', head); add('xeyes', head).visible = false;
-    add('earL', head, [d.ear[0], d.ear[1], -d.ear[2]]); add('earR', head, d.ear);
-    if (d.hair) add('hair', head, d.hair);
-    if (def.geos.speaker) add('speaker', chest);
-    for (const k of ['armUL', 'armUR', 'armFL', 'armFR', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) add(k, this.inner);
-    const t0 = add('tail0', hips, d.tail[0]), t1 = add('tail1', t0, d.tailSeg[0]); add('tail2', t1, d.tailSeg[1]);
-    if (id === 'swe') {
-      const kb = add('keyboard', this.n.armFR, [0.04, -0.32, 0]); kb.rotation.z = 0.4; kb.visible = false;
-      const dk = add('duck', this.n.armFR, [0.05, -0.3, 0]); dk.visible = false;
-      const pl = (t, w, h, pos, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lambert({ map: t })); m.position.set(...pos); m.rotation.y = ry; chest.add(m); this.deco = this.deco || []; this.deco.push(m); };
-      pl(badgeTex(), 0.085, 0.115, d.badge, Math.PI / 2); pl(patchTex(), 0.24, 0.17, d.patch, -Math.PI / 2);
+    const def = model(id); if (!def) throw new Error('model not loaded: ' + id); const d = this.dims = def.dims; this.id = id;
+    this.mat = fighterMaterial(); if (alt) this.mat.color.setRGB(0.72, 0.84, 1.12); this.baseCol = this.mat.color.clone();
+    this.root = new THREE.Group(); this.body = new THREE.Group(); this.tumble = new THREE.Group(); this.inner = new THREE.Group(); this.root.add(this.body); this.body.add(this.tumble); this.tumble.add(this.inner); this.body.rotation.order = this.tumble.rotation.order = 'YZX';
+    const n = this.n = {}, bind = {}, list = [], inv = [];
+    for (const k in def.bones) {
+      const b = def.bones[k], o = new THREE.Bone(); o.name = k; n[k] = o; list.push(o); o.position.set(...b.p); if (b.to) orient(o, new V(...b.p), new V(...b.to), new V(...b.pole), 1, b.back); else o.rotation.z = b.rz || 0;
+      o.updateMatrix(); bind[k] = o.matrix.clone(); inv.push(bind[k].clone().invert());
+      if (b.parent) { o.matrix.premultiply(m1.copy(bind[b.parent]).invert()); o.matrix.decompose(o.position, o.quaternion, o.scale); n[b.parent].add(o); } else this.inner.add(o); o.rotation.order = 'YZX'; o.userData.r = o.position.clone();
     }
-    this.earV = 0; this.earX = 0; this.lastSpin = 0;
+    this.skel = new THREE.Skeleton(list, inv); const mesh = this.mesh = new THREE.SkinnedMesh(def.geo, this.mat); mesh.frustumCulled = false; mesh.bind(this.skel, new M4()); this.root.add(mesh);
+    const loc = (k, x, y, z) => new V(x, y, z).applyMatrix4(m1.copy(bind[k]).invert());
+    this.Bx = -def.bones.pelvis.p[0]; this.th = def.bones.pelvis.rz; this.sj = [-1, 1].map((k) => loc('chest', 0, d.sy, d.shW * k)); this.hj = [-1, 1].map((k) => loc('pelvis', -this.Bx, d.hy, d.hipW * k));
+    this.fr = [-1, 1].map((k) => { const h = def.bones[k < 0 ? 'handL' : 'handR'].p; return new V(h[0] + d.handX, 0, h[2]); }); this.rr = [-1, 1].map((k) => { const h = def.bones[k < 0 ? 'footL' : 'footR'].p; return new V(h[0] + d.footX, 0, h[2]); });
+    this.L = d.hy; this.A = d.sy; this.Ux = (d.sy + 0.5) / 2; this.Lx = (d.hy + 0.5) / 2; this.earV = this.earX = this.lastSpin = 0; this.blink = Math.random() * 3; this.ko = false;
     this.pts = { handL: new V(), handR: new V(), footL: new V(), footR: new V(), head: new V(), mouth: new V(), chest: new V(), hips: new V() };
-    this.shadows = [];
-    if (shadow) this.initShadow();
-  }
-  initShadow() {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide,
-      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp });
-    this.shadowMat = mat; this.shadow = new THREE.Group();
-    for (const m of this.meshes) {
-      const s = new THREE.Mesh(m.geometry, mat); s.matrixAutoUpdate = false; s.matrixWorldAutoUpdate = false; s.frustumCulled = false; s.renderOrder = 1;
-      this.shadow.add(s); this.shadows.push([m, s]);
+    if (d.patch) { // printed bits that need lettering
+      const card = (w, h, px, py, draw, at, bone, shape) => { const c = document.createElement('canvas'); c.width = px; c.height = py; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const ge = new THREE.PlaneGeometry(w, h, 8, 8); if (shape) shape(ge); const m = new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: t })), g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(bind[bone]).invert(); m.position.set(...at); g.add(m); n[bone].add(g); this.cards = [...(this.cards || []), m]; return m; };
+      card(d.badge[3], d.badge[4], 128, 190, (g) => { g.fillStyle = '#f5f5f1'; g.fillRect(0, 0, 128, 190); g.fillStyle = '#c4161c'; g.fillRect(0, 0, 128, 44); g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('VISITOR', 64, 32); g.fillStyle = '#8fb4d8'; g.fillRect(36, 54, 56, 62); g.fillStyle = '#3a2618'; g.fillRect(48, 60, 32, 16); g.fillStyle = '#ecb996'; g.fillRect(50, 68, 28, 32); g.fillStyle = '#a9c3e0'; g.fillRect(42, 100, 44, 16); g.fillStyle = '#111'; g.fillRect(52, 78, 10, 7); g.fillRect(66, 78, 10, 7); g.font = 'bold 15px sans-serif'; g.fillText('FORMER STAFF', 64, 138); g.fillStyle = '#999'; g.fillRect(16, 150, 96, 5); g.fillRect(16, 162, 70, 5); }, [d.badge[0] + 0.0035, d.badge[1], 0], 'chest').rotation.y = Math.PI / 2;
+      card(d.patch.l, d.patch.w, 256, 176, (g) => { g.fillStyle = '#f3f1ea'; g.fillRect(0, 0, 256, 176); g.strokeStyle = '#1f7a35'; g.lineWidth = 10; g.strokeRect(9, 9, 238, 158); g.fillStyle = '#1d2026'; g.font = 'bold 48px sans-serif'; g.textAlign = 'center'; g.fillText('OPEN TO', 128, 78); g.fillStyle = '#1f7a35'; g.fillText('WALKIES', 128, 134); }, [0, 0, 0], 'chest', (ge) => { const P = ge.attributes.position, q = d.patch; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const k = i * 9 + j; P.setXYZ(k, q.x + (0.5 - i / 8) * q.w, q.y[(8 - i) * 9 + j], (j / 8 - 0.5) * q.l); } ge.computeVertexNormals(); });
     }
+    if (shadow) {
+      this.shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp });
+      const s = this.shadow = new THREE.SkinnedMesh(def.geo, this.shadowMat); s.bindMode = 'detached'; s.bind(this.skel, new M4()); s.matrixAutoUpdate = s.matrixWorldAutoUpdate = false; s.frustumCulled = false; s.renderOrder = 1;
+    } else this.shadow = new THREE.Group();
   }
-  updateShadow(lx = 0.35, lz = 0.25, y = 0.012) {
-    // planar projection onto y=const along light direction
-    m1.set(1, -lx, 0, lx * y, 0, 0, 0, y, 0, -lz, 1, lz * y, 0, 0, 0, 1);
-    for (const [m, s] of this.shadows) {
-      let vis = true; for (let o = m; o && o !== this.root; o = o.parent) if (!o.visible) { vis = false; break; }
-      s.visible = vis; if (vis) s.matrixWorld.multiplyMatrices(m1, m.matrixWorld);
-    }
-  }
-  limb(nodeA, nodeB, a, t, l1, l2, pole, stretch = 1.12) {
-    // places nodeA at a, nodeB at the joint; both hang along -y
+  // flatten the skinned body onto y = const along the light direction
+  updateShadow(lx = 0.35, lz = 0.25, y = 0.012) { if (this.shadowMat) this.shadow.matrixWorld.set(1, -lx, 0, lx * y, 0, 0, 0, y, 0, -lz, 1, lz * y, 0, 0, 0, 1); }
+  limb(A, B, a, t, l1, l2, pole, back) {
     const dir = v4.subVectors(t, a); let dist = dir.length(); if (dist < 1e-4) { dir.set(0, -1, 0); dist = 1e-4; } else dir.multiplyScalar(1 / dist);
-    let s = 1; const max = (l1 + l2) * 0.999;
-    if (dist > max) { s = Math.min(stretch, dist / max); }
-    const a1 = l1 * s, a2 = l2 * s; const D = clamp(dist, Math.abs(a1 - a2) + 0.001, a1 + a2 - 0.0005);
-    const c = clamp((a1 * a1 + D * D - a2 * a2) / (2 * a1 * D), -1, 1);
-    const perp = v5.copy(pole).addScaledVector(dir, -pole.dot(dir)); if (perp.lengthSq() < 1e-6) perp.set(0, 0, 1); perp.normalize();
-    const j = v6.copy(a).addScaledVector(dir, a1 * c).addScaledVector(perp, a1 * Math.sqrt(1 - c * c));
-    const end = v3.copy(a).addScaledVector(dir, D);
-    this.orient(nodeA, a, j, perp, s); this.orient(nodeB, j, end, perp, s);
-    return end;
+    const mx = (l1 + l2) * 0.998, s = dist > mx ? Math.min(1.14, dist / mx) : 1, a1 = l1 * s, a2 = l2 * s, D = clamp(dist, Math.abs(a1 - a2) + 0.012, (a1 + a2) * 0.998), c = clamp((a1 * a1 + D * D - a2 * a2) / (2 * a1 * D), -1, 1);
+    const perp = v5.copy(pole).addScaledVector(dir, -pole.dot(dir)); if (perp.lengthSq() < 1e-5) perp.set(0, -1, 0.01); perp.normalize(); const j = v6.copy(a).addScaledVector(dir, a1 * c).addScaledVector(perp, a1 * Math.sqrt(1 - c * c)), end = new V().copy(a).addScaledVector(dir, D);
+    orient(A, a, j, perp, s, back); orient(B, j, end, perp, s, back); return end;
   }
-  orient(node, from, to, pole, s) {
-    const y = v1.subVectors(from, to).normalize(); // local +y points back up the limb
-    const x = v2.copy(pole).addScaledVector(y, -pole.dot(y)); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize();
-    // for knees the pole is the front; for elbows it is the back (callers flip)
-    const z = new V().crossVectors(x, y);
-    m1.makeBasis(x, y, z); node.quaternion.setFromRotationMatrix(m1); node.position.copy(from); node.scale.set(1, s, 1);
-  }
-  // p: pose array; opt: {time, wag, dt}
-  apply(p, { time = 0, wag = 3, dt = 1 / 60, energy = 0 } = {}) {
-    const d = this.dims, n = this.n, L = this.L, A = this.A, g = (k, i = 0) => p[F[k] + i];
-    const hipY = g('hip', 1) * L, piv = hipY;
-    // lying flat sinks the body to the floor, whatever the leg length
-    const lie = Math.sin(g('flip')) ** 2 * smooth(0.3, 0.9, Math.abs(g('flip')));
-    this.body.position.set(0, piv + g('lift') - lie * (hipY - (d.lie || 0.2)), 0);
-    this.body.rotation.set(g('roll'), -g('spin'), -g('flip'));
-    this.inner.position.set(0, -piv, 0);
-    n.hips.position.set(g('hip', 0) * L, hipY, g('hip', 2) * L);
-    n.hips.rotation.set(g('hr', 2), -g('hr', 1), -g('hr', 0));
-    n.chest.rotation.set(g('ch', 2), -g('ch', 1), -g('ch', 0));
-    n.head.rotation.set(g('hd', 2), -g('hd', 1), -g('hd', 0));
-    n.jaw.rotation.z = -Math.max(0, g('jaw')) * 0.55;
+  apply(p, { time = 0, wag = 3, dt = 1 / 60 } = {}) {
+    const d = this.dims, n = this.n, L = this.L, A = this.A, B = d.B, g = (k, i = 0) => p[F[k] + i], arm = d.upper + d.fore;
+    // where do the paws want to be?
+    const pawF = ['lh', 'rh'].map((h, i) => new V(this.fr[i].x + g(h, 0) * this.Ux, g(h, 1) * A, this.fr[i].z + g(h, 2) * A)), pawR = ['lf', 'rf'].map((h, i) => new V(this.rr[i].x + g(h, 0) * this.Lx, g(h, 1) * L, this.rr[i].z + g(h, 2) * L));
+    const hipY = L * g('hip', 1), shY = A * g('sh', 0), pitch = Math.asin(clamp((shY - hipY) / B, -0.97, 0.97)), arch = g('ch'), yaw = g('sh', 1); let hipX = -this.Bx + g('hip') * this.Bx;
+    // short legs lean the whole body into a swipe or a kick
+    const sx = hipX + Math.cos(pitch) * B; let push = 0; for (const t of pawF) if (t.y > 0.2 * A && t.x > sx) push = Math.max(push, Math.hypot(t.x - sx, t.y - shY) - (arm + d.hand * 0.55)); for (const t of pawR) if (t.y > 0.2 * L && t.x < hipX) push = Math.min(push, -(Math.hypot(t.x - hipX, t.y - hipY) - (d.thigh + d.shin + d.ankle * 0.5))); hipX += clamp(push, -0.4 * B, 0.45 * B);
+    // tumble around the middle of the body; lying on the back or side settles onto the floor
+    const mx = -this.Bx * 0.5, my = (hipY + shY) / 2, roll = g('roll'), flip = g('flip'), sf = Math.abs(Math.sin(flip)), cf = Math.abs(Math.cos(flip)), over = Math.acos(clamp(Math.cos(flip) * Math.cos(roll), -1, 1)), lie = smooth(0.5, 1.5, over);
+    this.body.rotation.y = -g('spin'); this.tumble.position.set(mx + XO, my + g('lift') - lie * (my - (sf * (B * 0.5 + 0.2) + cf * d.lie)), 0); this.tumble.rotation.set(roll, 0, -flip); this.inner.position.set(-mx, -my, 0);
+    n.pelvis.position.set(hipX, hipY, g('hip', 2) * L); n.pelvis.rotation.set(g('sh', 2), -yaw, pitch + arch * 0.5); n.chest.rotation.set(g('ch', 2), -g('ch', 1), -arch);
+    const cw = pitch - arch * 0.5; n.neck.rotation.set(0, -g('nk', 1), -cw + (cw - this.th) * 0.5 + g('nk'));
+    // the head aims in absolute terms, so the eyes stay on the opponent
+    q1.copy(n.pelvis.quaternion).multiply(n.chest.quaternion).multiply(n.neck.quaternion).invert(); n.head.quaternion.copy(q1).multiply(q2.setFromEuler(e1.set(g('hd', 2), -g('hd', 1), g('hd'), 'YZX')));
+    n.jaw.rotation.z = -clamp(g('jaw'), 0, 1.3) * d.gape;
+    // blink, or stay shut after a KO
+    this.blink -= dt; if (this.blink < -0.1) this.blink = 1.5 + Math.random() * 3.5; n.lids.scale.setScalar(this.ko || (this.blink < 0 && this.blink > -0.1) ? 1 : 0.001); n.eyes.scale.setScalar(1);
     // springy ears
-    const spin = g('spin'), et = clamp(g('ear') * 0.55 + clamp((spin - this.lastSpin) * 4, -1, 1), -1.2, 1.2); this.lastSpin = spin;
-    this.earV += (et - this.earX) * 90 * dt - this.earV * 9 * dt; this.earX += this.earV * dt * 2;
-    this.earX = clamp(this.earX, -1.4, 1.4);
-    const fl = d.floppy || 0.35;
-    n.earL.rotation.set(this.earX * 0.5 * fl, 0, this.earX * fl); n.earR.rotation.set(-this.earX * 0.5 * fl, 0, this.earX * fl);
-    // tail
-    const w = Math.sin(time * wag * 2.2) * clamp(0.18 + wag * 0.05, 0, 0.8), tu = g('tail') * 0.5;
-    n.tail0.rotation.set(0, w * 0.7, tu < 0 ? -tu * 1.7 : -tu * 0.6); n.tail1.rotation.y = w * 0.6; n.tail2.rotation.y = w * 0.8;
-    // props
-    const pr = g('prop');
-    if (n.hair) { n.hair.scale.set(1 + pr * 0.25, 1 + pr * (this.hairMax ?? 0.15), 1 + pr * 0.25); n.hair.rotation.z = -this.earX * 0.08 - 0.03; }
-    if (n.speaker) { const k = 1 + pr * 0.35; n.speaker.scale.set(1 + pr * 0.3, k * 0.5 + 0.5, k * 0.5 + 0.5); }
-    if (n.keyboard) { n.keyboard.visible = this.showKeyboard && pr > 0.2; n.duck.visible = this.showDuck && pr > 0.5; }
-    this.inner.updateMatrix(); n.hips.updateMatrix(); n.chest.updateMatrix();
-    const HC = m1.multiplyMatrices(n.hips.matrix, n.chest.matrix).clone();
-    const mid = new V(0, d.chestH - 0.04, 0).applyMatrix4(HC);
-    const pole = new V(), a = new V(), t = new V();
-    // arms (elbow pole points back/down/out)
-    for (const [s, k, h, i] of [['L', -1, 'lh', 0], ['R', 1, 'rh', 1]]) {
-      a.set(0, d.chestH - 0.04, d.shW * k).applyMatrix4(HC);
-      t.set(g(h, 0) * A, g(h, 1) * A, g(h, 2) * A).add(mid);
-      pole.set(-0.55, -0.8, k * g('el', i) * 1.3).normalize();
-      this.limbArm(n['armU' + s], n['armF' + s], a, t, d.upper, d.fore, pole);
+    const spin = g('spin'), et = clamp(g('ear') * 0.55 + clamp((spin - this.lastSpin) * 4, -1, 1), -1.2, 1.2); this.lastSpin = spin; this.earV += (et - this.earX) * 90 * dt - this.earV * 9 * dt; this.earX = clamp(this.earX + this.earV * dt * 2, -1.4, 1.4); const fl = d.floppy; n.earL.rotation.set(-this.earX * 0.7 * fl, 0, this.earX * fl); n.earR.rotation.set(this.earX * 0.7 * fl, 0, this.earX * fl);
+    const w = Math.sin(time * wag * 2.2) * clamp(0.14 + wag * 0.05, 0, 0.7), tu = g('tail'); if (n.tail0) { n.tail0.rotation.set(0, w * 0.6, -tu * 0.55); n.tail1.rotation.set(0, w * 0.5, -tu * 0.2); n.tail2.rotation.set(0, w * 0.6, 0); }
+    const pr = g('prop'); if (n.hair) { n.hair.scale.set(1 + pr * 0.22, 1 + pr * (this.hairMax ?? 0.12), 1 + pr * 0.22); n.hair.rotation.z = -this.earX * 0.1; } if (n.speaker) n.speaker.scale.set(1 + pr * 0.3, 1 + pr * 0.3, 1 + pr * 0.25);
+    if (n.keyboard) { n.keyboard.scale.setScalar(this.showKeyboard && pr > 0.2 ? 1 : 0.001); n.duck.scale.setScalar(this.showDuck && pr > 0.5 ? 1 : 0.001); }
+    n.pelvis.updateMatrix(); n.chest.updateMatrix(); const PM = n.pelvis.matrix, CM = new M4().multiplyMatrices(PM, n.chest.matrix), a = new V(), t = new V(), pole = new V();
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', k = i ? 1 : -1;
+      { // foreleg: flat paw on the floor, relaxed or reaching paw in the air
+        a.copy(this.sj[i]).applyMatrix4(CM); const P = pawF[i], up = smooth(0.05, 0.3, P.y / A), dx = P.x - a.x, dy = P.y - a.y, ang = Math.atan2(dx, -dy), ext = smooth(0.6, 1.0, Math.hypot(dx, dy) / (arm + d.hand)), ph = up * (ang * 0.55 * ext - 1.0 * (1 - ext)) + g('hp', i), c = Math.cos(ph), q = Math.sin(ph), out = (P.z - a.z) * 0.35 * up;
+        t.set(P.x - d.handX * c - d.hand * q, P.y - d.handX * q + d.hand * c, P.z - out * 0.3); pole.set(-1, -up * 1.4 * ext, k * g('el', i) * (0.6 + up)).normalize(); const end = this.limb(n['armU' + s], n['armF' + s], a, t, d.upper, d.fore, pole, true), h = n['hand' + s]; h.position.copy(end); h.rotation.set(0, -yaw * 0.5 * up, ph);
+      }
+      { // hind leg: hock stays up, heel can lift, straightens out behind for a mule kick
+        a.copy(this.hj[i]).applyMatrix4(PM); const P = pawR[i], up = smooth(0.05, 0.3, P.y / L), dx = P.x - a.x, dy = P.y - a.y, ang = Math.atan2(dx, -dy), ext = smooth(0.62, 0.98, Math.hypot(dx, dy) / (d.thigh + d.shin + d.ankle)), ps = up * (ang * 0.85 * ext - 0.7 * (1 - ext)) - g('fp', i), c = Math.cos(ps), q = Math.sin(ps), bk = up * clamp(-dx / L, 0, 1);
+        t.set(P.x - d.footX * c - d.ankle * q, P.y - d.footX * q + d.ankle * c, P.z); pole.set(1 - bk * 0.7, -bk * 1.6, k * (g('kn', i) + 0.12)).normalize(); const end = this.limb(n['thigh' + s], n['shin' + s], a, t, d.thigh, d.shin, pole, false), h = n['foot' + s]; h.position.copy(end); h.rotation.set(0, -yaw * 0.3, ps);
+      }
     }
-    const hy = g('hr', 1);
-    for (const [s, k, f, i] of [['L', -1, 'lf', 0], ['R', 1, 'rf', 1]]) {
-      a.set(0, -0.02, d.hipW * k).applyMatrix4(n.hips.matrix);
-      const fy = g(f, 1);
-      t.set(g(f, 0) * L, d.ankle + fy * L, g(f, 2) * L);
-      const yaw = hy * 0.75 + k * g('kn', i) * 0.8, kick = smooth(0.35, 0.8, fy);
-      pole.set(Math.cos(yaw), 0.15 + kick * 0.5, Math.sin(yaw)).normalize();
-      const end = this.limb(n['thigh' + s], n['shin' + s], a, t, d.thigh, d.shin, pole, 1.1);
-      const ft = n['foot' + s]; ft.position.copy(end);
-      const fyaw = hy * 0.55 + k * (0.12 + g('kn', i) * 0.45);
-      q1.setFromEuler(new THREE.Euler(0, -fyaw, -g('fp', i), 'YZX'));
-      const wgt = smooth(0.12, 0.5, fy);
-      if (wgt > 0) { q2.copy(n['shin' + s].quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(v1.set(0, 0, 1), -g('fp', i) * 0.8)); q1.slerp(q2, wgt); }
-      ft.quaternion.copy(q1);
-    }
-  }
-  limbArm(u, f, a, t, l1, l2, pole) {
-    this.limb(u, f, a, t, l1, l2, pole, 1.14);
-    // elbows bend backwards, so turn limb front (x) away from the pole
-    q1.setFromAxisAngle(v1.set(0, 1, 0), Math.PI); u.quaternion.multiply(q1); f.quaternion.multiply(q1);
   }
   points() {
-    const n = this.n, d = this.dims, P = this.pts;
-    n.armFL.localToWorld(P.handL.set(0, -d.fore, 0)); n.armFR.localToWorld(P.handR.set(0, -d.fore, 0));
-    n.footL.localToWorld(P.footL.set(0.08, -0.04, 0)); n.footR.localToWorld(P.footR.set(0.08, -0.04, 0));
-    n.head.localToWorld(P.head.set(0.04, 0.15, 0)); n.jaw.localToWorld(P.mouth.set(0.2, 0.03, 0));
-    n.chest.localToWorld(P.chest.set(0.05, d.chestH * 0.5, 0)); n.hips.localToWorld(P.hips.set(0, 0, 0));
-    return P;
+    const n = this.n, d = this.dims, P = this.pts; n.handL.localToWorld(P.handL.set(d.handX + 0.05, -d.hand + 0.04, 0)); n.handR.localToWorld(P.handR.set(d.handX + 0.05, -d.hand + 0.04, 0)); n.footL.localToWorld(P.footL.set(d.footX + 0.03, -d.ankle + 0.04, 0)); n.footR.localToWorld(P.footR.set(d.footX + 0.03, -d.ankle + 0.04, 0));
+    n.head.localToWorld(P.head.set(0.03, 0.08, 0)); n.head.localToWorld(P.mouth.set(d.mouth[0], d.mouth[1], 0)); n.chest.localToWorld(P.chest.set(d.B * 0.3, 0, 0)); n.pelvis.localToWorld(P.hips.set(0, 0, 0)); return P;
   }
-  setKO(v) { this.n.eyes.visible = !v; this.n.xeyes.visible = !!v; }
-  tint(emissive, k = 1) { this.mat.emissive.set(emissive).multiplyScalar(k); }
-  frozen(v) { if (v) this.mat.color.setRGB(0.45, 0.8, 1.25); else this.mat.color.copy(this.baseCol); }
-  dispose() { this.mat.dispose(); if (this.shadowMat) this.shadowMat.dispose(); }
+  setKO(v) { this.ko = !!v; }
+  tint(e, k = 1) { this.mat.emissive.set(e).multiplyScalar(k); }
+  frozen(v) { if (v) this.mat.color.setRGB(0.5, 0.85, 1.3); else this.mat.color.copy(this.baseCol); }
+  dispose() { this.mat.dispose(); if (this.shadowMat) this.shadowMat.dispose(); this.skel.dispose(); for (const c of this.cards || []) { c.geometry.dispose(); c.material.map.dispose(); c.material.dispose(); } }
 }
 export { POSE_LEN };

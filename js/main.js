@@ -7,6 +7,7 @@ import { Input, TouchPad, ACTIONS, PAD_DEFAULT } from './input.js';
 import { Audio } from './audio.js';
 import { ROSTER, STAGES, byId, BTN } from './data.js';
 import { Lobby, portraits, thumbs } from './lobby.js';
+import { loadModels } from './models.js';
 import { LOGO } from './logo.js';
 import { pwa, initPWA, install } from './pwa.js';
 
@@ -90,10 +91,10 @@ function padSetup(back) {
 }
 // --- move list ----------------------------------------------------------------
 const key = (s) => s.split(' ').map((t) => ({ F: '<span class="k d">►</span>', B: '<span class="k d">◄</span>', D: '<span class="k d">▼</span>', U: '<span class="k d">▲</span>' })[t] || (/^[LR]P$/.test(t) ? `<span class="k p">${t}</span>` : /^[LR]K$/.test(t) ? `<span class="k f">${t}</span>` : t === 'HECK' ? '<span class="k s">HECK</span>' : /^(GRAB|GUARD)$/.test(t) ? `<span class="k">${t}</span>` : ` ${t} `)).join('');
-const nice = { jab: 'Jab', jab2: 'Jab', cross: 'Straight', heavy: 'Body blow', overhead: 'Overhead bonk', uppercut: 'Launcher', lowjab: 'Low jab', frontkick: 'Front kick', sidekick: 'Side kick', roundhouse: 'Roundhouse', lowkick: 'Shin kick', sweep: 'Sweep', backkick: 'Spinning back kick', hook: 'Hook', headbutt: 'Headbutt', typing: 'Furious typing', keyboard: 'Mechanical keyboard' };
+const nice = { jab: 'Paw jab', jab2: 'Paw jab', cross: 'Long paw', heavy: 'Body blow', overhead: 'Overhead bonk', uppercut: 'Launcher', lowjab: 'Low jab', frontkick: 'Two-paw shove', sidekick: 'Mule kick', roundhouse: 'High mule kick', lowkick: 'Ankle swipe', sweep: 'Hind-leg sweep', backkick: 'Double-barrel mule kick', hook: 'Chomp', headbutt: 'Headbutt', typing: 'Furious typing', keyboard: 'Mechanical keyboard' };
 function moveHTML(id) {
   const c = byId(id), row = (n, k, t = '') => `<div class="mv"><b>${n}</b>${t ? `<span>${t}</span>` : ''}<kbd>${key(k)}</kbd></div>`, sp = c.specials; const strings = []; const walk = (m, k, d) => { const n = c.table[m].next || {}; let leaf = true; for (const b in n) { leaf = false; if (d < 4) walk(n[b], k + ' ' + b, d + 1); } if (leaf && d > 1) strings.push([k, nice[m] || m]); }; walk(c.keys.LP, 'LP', 1); if (c.table[c.keys.LK].next) walk(c.keys.LK, 'LK', 1);
-  return `<p>${c.breed}. ${c.style}. ${c.bio}</p><h2>HECK! moves</h2>` + [['SP', 'HECK'], ['fSP', 'F HECK'], ['dSP', 'D HECK']].map(([k, n], i) => row(sp[k].name, n, c.specialHelp[i])).join('') + '<h2>Strings</h2>' + strings.map(([k, n]) => row('Ends in ' + n.toLowerCase(), k)).join('') + row('Cancel into a HECK! move', 'LP HECK', 'After a jab, straight, body blow or front kick connects') +
+  return `<p>${c.breed}. ${c.style}. ${c.bio}</p><h2>HECK! moves</h2>` + [['SP', 'HECK'], ['fSP', 'F HECK'], ['dSP', 'D HECK']].map(([k, n], i) => row(sp[k].name, n, c.specialHelp[i])).join('') + '<h2>Strings</h2>' + strings.map(([k, n]) => row('Ends in ' + n.toLowerCase(), k)).join('') + row('Cancel into a HECK! move', 'LP HECK', 'After a paw jab, long paw, body blow, chomp or shove connects') +
     '<h2>Everybody knows</h2>' + row(nice[c.keys.dRP], 'D RP', 'Pops them up. Keep hitting') + row(nice[c.keys.fRP], 'F RP') + row(nice[c.keys.bRP], 'B RP') + row(nice[c.keys.fLK], 'F LK', 'Pushes far. Good near edges and walls') + row(nice[c.keys.RK], 'RK', 'Tracks sidesteps. Can be ducked') + row(nice[c.keys.dRK], 'D RK', 'Must be blocked crouching') + row(nice[c.keys.bRK], 'B RK') + row(nice[c.keys.bLP], 'B LP') + row('Grab', 'GRAB', 'Also LP + LK together. Press GRAB to escape one') + row('Hit them while they are down', 'RP or RK') +
     '<h2>Moving</h2>' + row('Guard', 'B or GUARD', 'Hold down as well to guard low') + row('Dash, then run', 'F F') + row('Hop back', 'B B') + row('Sidestep', 'U or D', 'Tap. Hold up to jump, hold down to crouch') + '<p>On the last round, press HECK! close to a dizzy loser for a finisher.</p>';
 }
@@ -112,7 +113,7 @@ function drawSel() {
   $('#selhint').textContent = input.last === 'touch' || (input.last === 'none' && matchMedia('(pointer:coarse)').matches) ? 'Tap once to look, tap again to pick' : '';
   [...$('#grid').children].forEach((b, i) => { b.classList.toggle('c1', SEL.c[0] === i); b.classList.toggle('c2', show2() && SEL.c[1] === i); b.classList.toggle('lock1', SEL.lock[0] && SEL.c[0] === i); });
   [0, 1].forEach((p) => { const box = $('.i' + (p + 1)); if (p && !show2()) { lobby.set(1, null); box.innerHTML = ''; return; } const r = ROSTER[SEL.c[p]]; lobby.set(p, r.id); if (SEL.lock[p]) lobby.cheer(p); else lobby.relax(p); const bar = (n, v) => `<div class="st"><i>${n}</i><u style="--w:${Math.round(v * 100)}%"></u></div>`;
-    box.innerHTML = `<b class="${nm(r)}">${r.name}</b><em>${r.breed}</em>${bar('Power', { kazoomi: 0.7, pawl: 0.95, subwoofer: 0.72, scorpooch: 0.6, woof: 0.98, swe: 0.55 }[r.id])}${bar('Speed', (r.speed - 0.7) / 0.46)}${bar('Tough', (r.hp - 130) / 50)}${bar('Dog', r.id === 'swe' ? 0.06 : 1)}<p>${r.bio}</p>`; });
+    box.innerHTML = `<b class="${nm(r)}">${r.name}</b><em>${r.breed}</em>${bar('Power', { kazoomi: 0.7, pawl: 0.95, subwoofer: 0.72, scorgion: 0.6, woof: 0.98, swe: 0.55 }[r.id])}${bar('Speed', (r.speed - 0.7) / 0.46)}${bar('Tough', (r.hp - 130) / 50)}${bar('Dog', r.id === 'swe' ? 0.06 : 1)}<p>${r.bio}</p>`; });
 }
 function lock(p) {
   if (SEL.lock[p]) return; SEL.lock[p] = true; const r = ROSTER[SEL.c[p]]; if (p) G.p2 = r.id; else G.p1 = r.id; audio.play('lock'); audio.say(r.say); drawSel();
@@ -158,7 +159,7 @@ function onEvent(e) {
     case 'fightcall': say('FIGHT!', { fire: 1, ms: 700 }); audio.say('fight'); break;
     case 'hit': if (e.combo > 1) { const o = m.f[e.i]; flash('.combo.p' + (2 - e.i), `<b>${e.combo}</b> HITS<small>${PRAISE[Math.min(6, e.combo)]}! ${Math.round(o.comboDmg)} damage</small>`, 1300); } else if (e.counter) flash('.combo.p' + (2 - e.i), '<small>COUNTER!</small>', 800); if (e.throw) flash('.call.p' + (2 - e.i), m.f[1 - e.i].thr ? m.f[1 - e.i].thr.name : 'GRAB', 1300); break;
     case 'comboEnd': if (e.n >= 5) audio.say('goodboy'); break;
-    case 'special': flash('.call.p' + (e.i + 1), e.name, 1300); if (e.id === 'SP' && m.f[e.i].id === 'scorpooch') audio.say('fetch'); break;
+    case 'special': flash('.call.p' + (e.i + 1), e.name, 1300); if (e.id === 'SP' && m.f[e.i].id === 'scorgion') audio.say('fetch'); break;
     case 'undo': if (!e.ok) flash('.call.p' + (e.i + 1), 'MERGE CONFLICT (cooling down)', 1200); else if (e.heal) flash('.call.p' + (e.i + 1), `CTRL+Z  +${Math.round(e.heal)}`, 1300); break;
     case 'throwBreak': say('ESCAPED', { md: 1, ms: 600 }); break; case 'rage': audio.play('rage'); break; case 'tick': audio.play('tick'); break;
     case 'finishcall': say('FINISH THEM!', { fire: 1, md: 1, ms: 1900 }); audio.say('finish'); $('#tip').textContent = G.cpu[0] ? '' : e.i === 0 ? '' : 'Get close and press HECK!'; break;
@@ -226,8 +227,9 @@ function frame(t) {
 }
 G.fps = () => fps;
 async function boot() {
-  screen.setLook(opt.look); $$('.logo').forEach((l, i) => { l.innerHTML = LOGO.replaceAll('hk-', 'hk' + i + '-'); }); initPWA(); faces = portraits(screen); stagePics = thumbs(screen); try { await document.fonts.load('italic 900 20px Kanit'); await document.fonts.load('500 20px Teko'); } catch { /* fallback fonts are fine */ }
+  screen.setLook(opt.look); $$('.logo').forEach((l, i) => { l.innerHTML = LOGO.replaceAll('hk-', 'hk' + i + '-'); }); initPWA();
+  let got = 0; $('#startmsg').textContent = 'Waking the dogs'; await loadModels(ROSTER.map((r) => r.id), () => { $('#startmsg').textContent = `Waking the dogs ${++got}/6`; }); faces = portraits(screen); stagePics = thumbs(screen); try { await document.fonts.load('italic 900 20px Kanit'); await document.fonts.load('500 20px Teko'); } catch { /* fallback fonts are fine */ }
   title(); requestAnimationFrame(frame); document.title = 'HEKKEN: King of Iron Paw'; document.body.dataset.ready = '1';
 }
-boot().catch((e) => { console.error(e); $('#startmsg').textContent = 'This browser could not start WebGL 2. Try Chrome, Edge or Safari 15 or newer.'; $('#s-title').hidden = false; });
+boot().catch((e) => { console.error(e); $('#startmsg').textContent = /models\//.test(e.message) || e instanceof TypeError ? 'Some game files did not download. Check the connection and reload.' : 'This browser could not start WebGL 2. Try Chrome, Edge or Safari 15 or newer.'; $('#s-title').hidden = false; });
 void PAD_DEFAULT;

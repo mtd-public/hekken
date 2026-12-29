@@ -1,0 +1,5 @@
+// node tools/build-models.mjs [id ...]  -- sculpts the fighters and writes models/<id>.bin
+import fs from 'fs'; import path from 'path'; import { Worker, isMainThread, workerData } from 'worker_threads';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), all = ['kazoomi', 'pawl', 'subwoofer', 'scorgion', 'woof', 'swe'];
+if (isMainThread) { const ids = process.argv.slice(2).length ? process.argv.slice(2) : all; for (const id of ids) new Worker(new URL(import.meta.url), { workerData: id }).on('error', (e) => { console.error(id, e); process.exitCode = 1; }); }
+else { const id = workerData, t = Date.now(), m = await import(id === 'swe' ? './sculpt/engineer.mjs' : './sculpt/breeds.mjs'), md = m[id](), b = md.bytes(); fs.mkdirSync(path.join(root, 'models'), { recursive: true }); fs.writeFileSync(path.join(root, 'models', id + '.bin'), b); console.log(id, md.P.length / 3 + ' verts', md.X.length / 3 + ' tris', (b.length / 1024 | 0) + ' KB', (Date.now() - t) / 1000 + ' s', md.log.join(', ')); }

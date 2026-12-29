@@ -3,6 +3,8 @@ import { BTN, THROWS, byId, STAGES } from './data.js';
 
 export const DT = 1 / 60;
 const G = 14, BUF = 9;
+// Fighters stand on four legs: the origin is under the front paws, the body trails 0.7 m behind it.
+const TAIL = 0.65, MID = 0.4;
 const { LP, RP, LK, RK, SP, TH, GU, SS } = BTN;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -14,7 +16,7 @@ const SCALE = [1, 0.85, 0.7, 0.55, 0.45, 0.38, 0.32, 0.28];
 export class Fighter {
   constructor(idx, id) {
     this.i = idx; this.ch = byId(id); this.id = id; this.maxHp = this.ch.hp; this.wins = 0; this.in = { f: 0, v: 0, b: 0 };
-    this.r = 0.38; this.reset(0, 0, 0);
+    this.r = 0.47; this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {
     Object.assign(this, { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: this.maxHp, state: 'idle', f: 0, move: null, hitIdx: 0, mf: 0, stun: 0, stunLen: 0, air: 0, combo: 0, comboDmg: 0, kd: '', guardLow: false, hitKind: 'mid', invul: 0, cool: 0, walk: 0, side: 0, flip: 0, thr: null, wallUsed: 0, rage: false, dead: false, puppy: 0, gone: false, sub: '', frozenT: 0, stats: this.stats || { hits: 0, thrown: 0, dmg: 0 } });
@@ -24,6 +26,7 @@ export class Fighter {
   get grounded() { return this.y <= 0.001; }
   get neutral() { return NEUTRAL.has(this.state); }
   get hurt() { return HURT.has(this.state); }
+  get cx() { return this.x - this.fx * MID; } get cz() { return this.z - this.fz * MID; } // middle of the body
   set(state, sub = '') { this.state = state; this.f = 0; this.sub = sub; if (state !== 'attack') { this.move = null; this.queue = null; } }
 }
 
@@ -38,12 +41,16 @@ export class Match {
   emit(t, o = {}) { this.ev.push({ t, ...o }); }
   startRound() {
     this.round++; this.proj = []; this.hitstop = 0; this.time = this.timeMax; this.tick60 = 0; this.camA = Math.PI / 2;
-    this.f[0].reset(-1.2, 0, 0); this.f[1].reset(1.2, 0, Math.PI);
+    this.f[0].reset(-1.45, 0, 0); this.f[1].reset(1.45, 0, Math.PI);
     this.phase = 'ready'; this.pf = 0; this.result = null; this.emit('round', { n: this.round, final: this.f[0].wins === this.need - 1 && this.f[1].wins === this.need - 1 });
   }
   setPhase(p) { this.phase = p; this.pf = 0; this.emit('phase', { p }); }
   opp(f) { return this.f[1 - f.i]; }
   dist() { const [a, b] = this.f; return Math.hypot(a.x - b.x, a.z - b.z); }
+
+  // offset from (x, z) to the closest point of o's body
+  toBody(x, z, o) { const u = clamp((o.x - x) * o.fx + (o.z - z) * o.fz, 0, TAIL); return [o.x - o.fx * u - x, o.z - o.fz * u - z]; }
+  gap(f) { const [x, z] = this.toBody(f.x, f.z, this.opp(f)); return Math.hypot(x, z); }
 
   // raw: screen-relative {x, y, b}; or {rel:true, f, v, b} from the CPU
   step(raw1, raw2) {
@@ -116,7 +123,7 @@ export class Match {
       case 'spin': case 'crumple': f.vx *= 0.84; f.vz *= 0.84; if (f.f >= f.stun) { f.set('down'); f.flip = -Math.PI / 2; } break;
       case 'frozen': f.vx = f.vz = 0; if (f.f >= f.stun) { this.emit('thaw', { i: f.i }); this.recover(f); } break;
       case 'pulled': {
-        const d = this.dist(), k = 9; if (d > 1.0 && f.f < 45) { f.vx = f.fx * k; f.vz = f.fz * k; } else { f.vx = f.vz = 0; f.set('hit'); f.hitKind = 'stun'; f.stun = 34; this.endCombo(f, false); } break;
+        const d = this.dist(), k = 9; if (d > 1.02 && f.f < 45) { f.vx = f.fx * k; f.vz = f.fz * k; } else { f.vx = f.vz = 0; f.set('hit'); f.hitKind = 'stun'; f.stun = 34; this.endCombo(f, false); } break;
       }
       case 'air': f.flip = Math.max(-1.75, f.flip - 0.045); if (f.kd === 'trip') f.flip = Math.max(-1.6, f.flip - 0.1); break;
       case 'wall': f.vx = f.vz = 0; f.y = 0; if (f.f >= f.stun) { f.set('down'); f.flip = -Math.PI / 2; } break;
@@ -164,7 +171,7 @@ export class Match {
     if (k === SP) { const m = f.ch.specials[dir === 'b' ? 'dSP' : dir + 'SP'] ? (dir === 'b' ? 'dSP' : dir + 'SP') : 'SP'; this.startMove(f, m); return true; }
     this.startMove(f, f.ch.keys[dir + name] || f.ch.keys[name]); return true;
   }
-  startGrab(f, type) { f.set('attack'); f.move = { id: 'grab', anim: 'grabTry', startup: 11, active: 2, rec: 27, level: 't', grab: type, dmg: 0, reach: 1.2, width: 0.5, step: 0.35, blk: 0, adv: 0, push: 0 }; f.mf = 0; f.hitIdx = 0; f.connected = false; this.emit('swing', { i: f.i, big: 0 }); }
+  startGrab(f, type) { f.set('attack'); f.move = { id: 'grab', anim: 'grabTry', startup: 11, active: 2, rec: 27, level: 't', grab: type, dmg: 0, reach: 1.12, width: 0.5, step: 0.4, blk: 0, adv: 0, push: 0 }; f.mf = 0; f.hitIdx = 0; f.connected = false; this.emit('swing', { i: f.i, big: 0 }); }
   startMove(f, id) {
     const m = f.ch.table[id]; if (!m) return; const air = f.state === 'jump';
     f.set('attack'); f.move = m; f.mf = 0; f.hitIdx = 0; f.connected = false; f.nextHit = m.startup; f.airAtk = air; if (!air) { f.vx = f.vz = 0; }
@@ -177,12 +184,12 @@ export class Match {
     if (t === Math.max(1, m.startup - 4)) this.emit('swing', { i: f.i, big: m.big || 0, bark: m.big || m.name ? 1 : 0 });
     if (!f.airAtk) {
       if (t < m.startup * 0.42 || (m.tele && t <= m.tele + 2)) this.face(f, o.state === 'side' && !m.tele ? 0.02 : 0.16);
-      const s0 = Math.floor(m.startup * 0.35), s1 = m.stepTo || m.startup, d = this.dist();
-      const k = t > s0 && t <= s1 && d > (m.otg ? 0.5 : Math.max(0.85, m.reach * 0.76)) ? (m.step || 0) / ((s1 - s0) * DT) : 0; f.vx = f.fx * k; f.vz = f.fz * k;
+      const s0 = Math.floor(m.startup * 0.35), s1 = m.stepTo || m.startup, d = this.gap(f);
+      const k = t > s0 && t <= s1 && d > (m.otg || m.level === 'o' ? 0.55 : Math.max(0.94, m.reach * 0.8)) ? (m.step || 0) / ((s1 - s0) * DT) : 0; f.vx = f.fx * k; f.vz = f.fz * k;
     }
     if (m.inv && t === m.inv[0]) f.invul = m.inv[1] - m.inv[0];
     if (m.tele && t === 10) this.emit('poof', { x: f.x, z: f.z, i: f.i });
-    if (m.tele && t === m.tele) { const dx = o.x - f.x, dz = o.z - f.z, l = Math.hypot(dx, dz) || 1; f.x = o.x + (dx / l) * 1.05; f.z = o.z + (dz / l) * 1.05; this.clampSelf(f); this.face(f, 9); f.sgn = 0; this.emit('poof', { x: f.x, z: f.z, i: f.i }); }
+    if (m.tele && t === m.tele) { const dx = o.x - f.x, dz = o.z - f.z, l = Math.hypot(dx, dz) || 1; f.x = o.x + (dx / l) * 1.35; f.z = o.z + (dz / l) * 1.35; this.clampSelf(f); this.face(f, 9); f.sgn = 0; this.emit('poof', { x: f.x, z: f.z, i: f.i }); }
     if (m.proj && t === m.startup) this.spawn(f, m);
     if (m.undo && t === m.startup) {
       if (f.cool > 0) this.emit('undo', { i: f.i, ok: false });
@@ -215,14 +222,14 @@ export class Match {
     if (o.invul > 0 || o.state === 'thrown' || o.state === 'gone' || o.state === 'puppy' || o.state === 'getup') return null;
     if (this.phase !== 'fight' && this.phase !== 'finish') return null;
     // geometry: forward reach + lateral width in the attacker's frame
-    const dx = o.x - f.x, dz = o.z - f.z, fw = dx * f.fx + dz * f.fz, lat = Math.abs(-dx * f.fz + dz * f.fx), d = Math.hypot(dx, dz);
-    const reach = h.far ? h.reach : h.reach * f.ch.reach + (o.r - 0.38);
+    const [dx, dz] = this.toBody(f.x, f.z, o), fw = dx * f.fx + dz * f.fz, lat = Math.abs(-dx * f.fz + dz * f.fx), d = Math.hypot(dx, dz);
+    const reach = h.far ? h.reach : h.reach * f.ch.reach;
     if (h.width >= 3 ? d > reach : (fw < -0.2 && h.width < 1) || d > reach || lat > h.width + 0.14) return null;
     const low = o.state === 'crouch' || (o.state === 'block' && o.guardLow) || (o.state === 'attack' && (o.move.crouch || (o.move.cr && o.mf >= o.move.cr[0] && o.mf <= o.move.cr[1])));
     if (o.state === 'down') { if (h.level === 'o' || h.otg || (h.level === 'l' && f.move.id !== 'zoom' && o.f < 14 && !o.otgHit)) return h; return null; }
-    if (h.level === 'o') return d < 1.2 ? { ...h, level: 'm' } : null;
+    if (h.level === 'o') return d < 1.1 ? { ...h, level: 'm' } : null;
     if (h.level === 't') { if (o.state === 'air' || o.state === 'jump' || o.state === 'prejump' || !o.grounded || low || o.state === 'hit' || o.state === 'block' || o.state === 'frozen' || o.state === 'break' || o.state === 'wall' || o.state === 'crumple' || o.airAtk && o.state === 'attack') return null; return h; }
-    if (o.state === 'air') { if (o.air >= 7 || (h.level === 'l' && o.y > 0.55) || o.y > 1.75) return null; return h; }
+    if (o.state === 'air') { if (o.air >= 7 || (h.level === 'l' && o.y > 0.55) || o.y > 1.05) return null; return h; }
     if (o.y > 0.25) { if (h.level === 'l') return null; return h; }
     if (h.level === 'h' && low) return null;
     return h;
@@ -237,7 +244,7 @@ export class Match {
     const fromProj = !!src;
     if (!fromProj) { if (h.multi) f.nextHit = f.mf + h.multi; f.hitIdx = h.idx || Math.max(1, f.hitIdx); }
     if (h.level === 't') return this.grab(f, o, h.grab);
-    const far = !src && this.dist() > 1.7, px = src ? src.x : far ? o.x - f.fx * 0.3 : (f.x + o.x) / 2 + f.fx * 0.15, pz = src ? src.z : far ? o.z - f.fz * 0.3 : (f.z + o.z) / 2 + f.fz * 0.15, py = src ? src.y : o.state === 'down' ? 0.25 : o.y + (h.level === 'h' ? 1.35 : h.level === 'l' ? 0.35 : 0.95);
+    const [bx, bz] = this.toBody(f.x, f.z, o), bl = Math.hypot(bx, bz) || 1, bk = Math.max(0, bl - 0.24) / bl, px = src ? src.x : f.x + bx * bk, pz = src ? src.z : f.z + bz * bk, py = src ? src.y : o.state === 'down' ? 0.2 : o.y + (h.level === 'h' ? o.ch.tall * 0.95 : h.level === 'l' ? 0.14 : o.ch.tall * 0.68);
     let dirx = o.x - (src ? src.x - src.vx * 0.05 : f.x), dirz = o.z - (src ? src.z - src.vz * 0.05 : f.z); const l = Math.hypot(dirx, dirz) || 1; dirx /= l; dirz /= l;
     const rest = fromProj ? 14 : h.startup + h.active + h.rec - f.mf;
     if (!fromProj) f.connected = true;
@@ -270,8 +277,8 @@ export class Match {
       if (kd === 'crumple' && !wasAir && !dead) { o.set('crumple'); o.stun = 52; o.vx = dirx * push; o.vz = dirz * push; return; }
       o.set('air'); o.kd = kd; o.otgHit = false; if (already || wasAir) o.air++;
       const w = o.ch.weight || 1, big = dead ? 1.25 : 1;
-      if (already || kd === 'juggle') { o.vy = Math.max(1.4, (kd === 'launch' ? 4.4 : 3.7) - o.air * 0.42) / Math.sqrt(w); o.vx = dirx * (kd === 'knock' ? 3 + push * 0.7 : 1.5); o.vz = dirz * (kd === 'knock' ? 3 + push * 0.7 : 1.5); o.flip = Math.min(o.flip, -0.6); }
-      else if (kd === 'launch') { o.vy = 6.5 / Math.sqrt(w); o.vx = dirx * 0.75; o.vz = dirz * 0.75; o.flip = -0.25; this.emit('launch', { i: o.i }); }
+      if (already || kd === 'juggle') { o.vy = Math.max(1.4, (kd === 'launch' ? 4.1 : 3.5) - o.air * 0.42) / Math.sqrt(w); o.vx = dirx * (kd === 'knock' ? 3 + push * 0.7 : 1.5); o.vz = dirz * (kd === 'knock' ? 3 + push * 0.7 : 1.5); o.flip = Math.min(o.flip, -0.6); }
+      else if (kd === 'launch') { o.vy = 5.7 / Math.sqrt(w); o.vx = dirx * 0.75; o.vz = dirz * 0.75; o.flip = -0.25; this.emit('launch', { i: o.i }); }
       else if (kd === 'trip') { o.vy = 2.2; o.vx = dirx * 0.7; o.vz = dirz * 0.7; o.flip = -0.5; }
       else { o.vy = 3.1 * big / Math.sqrt(w); o.vx = dirx * (2.6 + push) * big; o.vz = dirz * (2.6 + push) * big; o.flip = -0.4; }
       o.y = Math.max(o.y, 0.03); if (dead) this.ko(o, f); return;
@@ -280,7 +287,7 @@ export class Match {
   }
   // --- throws --------------------------------------------------------------
   grab(f, o, type) {
-    f.set('throwing'); f.thr = THROWS[type]; f.thrT = type; o.set('thrown'); o.thr = null; o.brk = type === 'swing' ? 0 : 13; f.vx = f.vz = o.vx = o.vz = 0; this.face(f, 9); o.combo = 0; o.comboDmg = 0; this.emit('grab', { i: f.i });
+    f.set('throwing'); f.thr = THROWS[type]; o.thrRoll = !!THROWS[type].roll; f.thrT = type; o.set('thrown'); o.thr = null; o.brk = type === 'swing' ? 0 : 13; f.vx = f.vz = o.vx = o.vz = 0; this.face(f, 9); o.combo = 0; o.comboDmg = 0; this.emit('grab', { i: f.i });
   }
   throwTick(f, o) {
     const T = f.thr, t = f.f; if (t <= o.brk && (o.press[TH] && this.t - o.press[TH].t < 8 || (o.in.b & LP && o.in.b & LK))) {
@@ -297,7 +304,10 @@ export class Match {
       const dead = o.hp <= 0 || this.phase === 'finish';
       this.emit('hit', { x: o.x, y: 0.3, z: o.z, i: o.i, dmg, big: 2, throw: 1, combo: 1, level: 'm', dx: f.fx, dz: f.fz });
       if (T.fling) { const a2 = f.yaw; o.set('air'); o.kd = 'fling'; o.vx = Math.cos(a2) * 7; o.vz = Math.sin(a2) * 7; o.vy = 3.2; o.air = 5; this.emit('launch', { i: o.i }); }
-      else { o.set('down'); o.y = 0; o.flip = -Math.PI / 2; o.yaw = wrap(f.yaw + (f.orb || 0) + Math.PI); }
+      else {
+        o.set('down'); o.y = 0; o.flip = -Math.PI / 2; o.yaw = wrap(f.yaw + (f.orb || 0) + Math.PI);
+        if (T.over) { o.x += f.fx * MID * 2; o.z += f.fz * MID * 2; o.yaw = f.yaw; o.overSnap = 1; } // half a somersault = upside down and facing the other way
+      }
       if (dead) { if (this.phase === 'finish') { o.dead = true; this.endRound(f.i, 'KO', true); } else this.ko(o, f); }
     }
     if (t >= T.len) { if (T.turn) { f.yaw = wrap(f.yaw + Math.PI); f.yawSnap = Math.PI; } f.set('idle'); f.orb = 0; }
@@ -305,10 +315,10 @@ export class Match {
   // --- projectiles ---------------------------------------------------------
   spawn(f, m) {
     if (this.proj.some((p) => p.i === f.i)) { this.emit('fizzle', { i: f.i }); return; }
-    const base = { i: f.i, type: m.proj, x: f.x + f.fx * 0.6, z: f.z + f.fz * 0.6, y: 1.05, dx: f.fx, dz: f.fz, t: 0, vy: 0, m };
+    const base = { i: f.i, type: m.proj, x: f.x + f.fx * 0.6, z: f.z + f.fz * 0.6, y: f.ch.tall * 0.85, dx: f.fx, dz: f.fz, t: 0, vy: 0, m };
     if (m.proj === 'ice') Object.assign(base, { sp: 7.2, life: 70, rad: 0.42, hit: { ...m, freeze: 1, adv: 0, blk: 0, push: 0.4 } });
-    if (m.proj === 'leash') Object.assign(base, { sp: 12.5, life: 27, rad: 0.36, y: 1.15, hit: { ...m, pull: 1, push: 0, fx: 'leash' } });
-    if (m.proj === 'duck') Object.assign(base, { sp: 4.6, life: 120, rad: 0.42, y: 1.1, vy: 1.6, hit: { ...m, adv: 8, push: 1.3, big: 1 } });
+    if (m.proj === 'leash') Object.assign(base, { sp: 12.5, life: 27, rad: 0.36, hit: { ...m, pull: 1, push: 0, fx: 'leash' } });
+    if (m.proj === 'duck') Object.assign(base, { sp: 4.6, life: 120, rad: 0.42, vy: 1.9, hit: { ...m, adv: 8, push: 1.3, big: 1 } });
     base.vx = base.dx * base.sp; base.vz = base.dz * base.sp; this.proj.push(base); this.emit('proj', { i: f.i, type: m.proj });
   }
   tickProj() {
@@ -319,7 +329,7 @@ export class Match {
       if (p.t > p.life || (this.stage.half && Math.max(Math.abs(p.x), Math.abs(p.z)) > this.stage.half + 1.5)) p.dead = true;
       if (p.type === 'leash' && f.state !== 'attack') p.dead = true;
       if (p.dead || (this.phase !== 'fight' && this.phase !== 'finish')) continue;
-      if (Math.hypot(o.x - p.x, o.z - p.z) < p.rad + 0.24 && !(o.invul > 0) && !['down', 'thrown', 'getup', 'puppy', 'gone'].includes(o.state)) {
+      if (Math.hypot(...this.toBody(p.x, p.z, o)) < p.rad + 0.24 && !(o.invul > 0) && !['down', 'thrown', 'getup', 'puppy', 'gone'].includes(o.state)) {
         const low = o.state === 'crouch' || (o.state === 'block' && o.guardLow) || (o.state === 'attack' && o.move.crouch);
         if ((p.hit.level === 'h' && low) || o.y > p.y + 0.35 || (o.state === 'air' && o.air >= 7)) continue;
         p.dead = true; this.emit('projHit', { type: p.type, x: p.x, y: p.y, z: p.z }); this.connect(f, o, p.hit, p);
@@ -344,28 +354,32 @@ export class Match {
   pushApart() {
     const [a, b] = this.f; if (a.gone || b.gone) return;
     for (const f of this.f) if (['thrown', 'throwing', 'down', 'air', 'puppy'].includes(f.state)) { if (!(f.state === 'air' && f.y < 0.8)) return; }
-    if (Math.abs(a.y - b.y) > 0.9) return;
-    let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); const min = a.r + b.r; if (d >= min) return;
-    if (d < 1e-3) { dx = Math.cos(a.yaw); dz = Math.sin(a.yaw); d = 1; }
-    const k = (min - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k;
+    if (Math.abs(a.y - b.y) > 0.75) return;
+    // deepest overlap between the two bodies (front, middle, rear)
+    let best = 0, nx = 0, nz = 0;
+    for (const p of [0, 0.33, TAIL]) for (const q of [0, 0.33, TAIL]) {
+      let dx = b.x - b.fx * q - a.x + a.fx * p, dz = b.z - b.fz * q - a.z + a.fz * p, d = Math.hypot(dx, dz); const o = (p ? 0.27 : a.r) + (q ? 0.27 : b.r) - d; if (o <= best) continue;
+      if (d < 1e-3) { dx = Math.cos(a.yaw); dz = Math.sin(a.yaw); d = 1; } best = o; nx = dx / d; nz = dz / d;
+    }
+    if (best) { a.x -= nx * best / 2; a.z -= nz * best / 2; b.x += nx * best / 2; b.z += nz * best / 2; }
   }
-  clampSelf(f) { const h = this.stage.half; if (!h) return; const m = this.stage.rule === 'walls' ? h - 0.35 : h - 0.12; f.x = clamp(f.x, -m, m); f.z = clamp(f.z, -m, m); }
+  // arenas are square; keep the middle of the body inside so neither end hangs through a wall
+  clampSelf(f) { const h = this.stage.half; if (!h) return; const m = this.stage.rule === 'walls' ? h - 0.5 : h - 0.3; f.x += clamp(f.cx, -m, m) - f.cx; f.z += clamp(f.cz, -m, m) - f.cz; }
   bounds(f) {
     const h = this.stage.half; if (!h || f.gone) return;
     if (this.stage.rule === 'ringout') {
-      const out = Math.max(Math.abs(f.x), Math.abs(f.z)) > h + 0.05;
-      if (!out) return;
-      if ((f.state === 'air' || f.state === 'hit' || (f.state === 'down' && f.f < 20)) && (this.phase === 'fight' || this.phase === 'finish' || this.phase === 'ko') && this.mode !== 'training') {
-        f.gone = true; if (f.state !== 'air') { f.set('air'); f.flip = -0.6; f.vy = 1.2; } const l = Math.max(Math.abs(f.x), Math.abs(f.z)); if (Math.hypot(f.vx, f.vz) < 2.2) { f.vx += (f.x / l) * 2; f.vz += (f.z / l) * 2; }
+      const far = Math.max(Math.abs(f.cx), Math.abs(f.cz)); if (far <= h - 0.3) return; // front or back paws over the edge
+      if (far > h && (f.state === 'air' || f.state === 'hit' || (f.state === 'down' && f.f < 20)) && (this.phase === 'fight' || this.phase === 'finish' || this.phase === 'ko') && this.mode !== 'training') {
+        f.gone = true; if (f.state !== 'air') { f.set('air'); f.flip = -0.6; f.vy = 1.2; } if (Math.hypot(f.vx, f.vz) < 2.4) { f.vx += (f.cx / far) * 2.2; f.vz += (f.cz / far) * 2.2; }
         f.hp = 0; f.dead = true; this.emit('ringout', { i: f.i }); if (this.phase !== 'ko') this.endRound(1 - f.i, 'RING OUT', this.phase === 'finish');
-      } else this.clampSelf(f);
+      } else if (far > h - 0.3 && !['air', 'hit'].includes(f.state)) this.clampSelf(f);
       return;
     }
-    const m = h - 0.35, hx = Math.abs(f.x) > m, hz = Math.abs(f.z) > m; if (!hx && !hz) return;
-    const v = hx ? Math.abs(f.vx) * (Math.sign(f.vx) === Math.sign(f.x)) : Math.abs(f.vz) * (Math.sign(f.vz) === Math.sign(f.z));
-    f.x = clamp(f.x, -m, m); f.z = clamp(f.z, -m, m);
+    const m = h - 0.5, hx = Math.abs(f.cx) > m, hz = Math.abs(f.cz) > m; if (!hx && !hz) return;
+    const v = hx ? Math.abs(f.vx) * (Math.sign(f.vx) === Math.sign(f.cx)) : Math.abs(f.vz) * (Math.sign(f.vz) === Math.sign(f.cz));
+    const sx = Math.sign(f.cx), sz = Math.sign(f.cz); this.clampSelf(f);
     if (f.state === 'air' && v > 2.4 && !f.wallUsed && !f.dead) {
-      f.wallUsed = 1; const dmg = 7; f.hp = Math.max(1, f.hp - dmg); f.comboDmg += dmg; f.set('wall'); f.stun = 40; f.y = 0; f.yaw = hx ? (f.x > 0 ? Math.PI : 0) : (f.z > 0 ? -Math.PI / 2 : Math.PI / 2); f.flip = 0; f.vx = f.vz = 0; this.hitstop = 8; this.emit('wall', { x: f.x + (hx ? Math.sign(f.x) * 0.3 : 0), y: 1, z: f.z + (hx ? 0 : Math.sign(f.z) * 0.3), i: f.i });
+      f.wallUsed = 1; const dmg = 7; f.hp = Math.max(1, f.hp - dmg); f.comboDmg += dmg; f.set('wall'); f.stun = 40; f.y = 0; f.yaw = hx ? (sx > 0 ? Math.PI : 0) : (sz > 0 ? -Math.PI / 2 : Math.PI / 2); this.clampSelf(f); f.flip = 0; f.vx = f.vz = 0; this.hitstop = 8; this.emit('wall', { x: f.cx + (hx ? sx * 0.4 : 0), y: 0.6, z: f.cz + (hx ? 0 : sz * 0.4), i: f.i });
     } else if (f.state === 'air' && v > 2.4) this.emit('thud', { x: f.x, z: f.z, i: f.i, hard: 1 });
   }
   // --- round flow ----------------------------------------------------------

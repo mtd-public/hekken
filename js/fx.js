@@ -1,27 +1,27 @@
 // Billboard particles (two draw calls), limb trails, projectile meshes, rings and gags.
 import * as THREE from '../vendor/three.min.js';
-import { Geo, M } from './geo.js';
 import { canvas, tex, basic } from './tex.js';
-import { duckGeo } from './models.js';
-import { propMat, glowMat } from './stages.js';
+import { Kit, M, mix, box, ball, lathe, limb, grid, duck, map } from './kit.js';
+import { stock } from './stages.js';
 
 const TILES = ['star', 'glow', 'puff', 'bone', 'paw', 'flake', 'flame', 'petal', 'bubble', 'spark', 'note', 'ring', 'ball', 'zed', 'heart', 'kib'];
-function fxAtlas() {
-  const S = 32; return tex(canvas(S * 4, S * 4, (g) => {
-    const at = (i, f) => { g.save(); g.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2); g.beginPath(); g.rect(-S / 2, -S / 2, S, S); g.clip(); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; f(); g.restore(); };
+function fxAtlas() { // 128 px a tile, drawn on a 32-unit grid
+  const S = 32, Q = 4; return map(canvas(S * 4 * Q, S * 4 * Q, (g) => {
+    g.scale(Q, Q); const at = (i, f) => { g.save(); g.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2); g.beginPath(); g.rect(-S / 2, -S / 2, S, S); g.clip(); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; f(); g.restore(); };
     const star = (n, a, b) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? b : a, t = (i / n) * Math.PI; g.lineTo(Math.sin(t) * r, -Math.cos(t) * r); } g.fill(); };
-    const radial = (r, a = 1) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(-16, -16, 32, 32); };
-    at(0, () => { radial(15, 0.7); g.fillStyle = '#fff'; star(8, 15, 5); }); at(1, () => radial(15));
-    at(2, () => { for (const [x, y, r] of [[0, 1, 9], [-6, 3, 6], [6, 3, 6], [-3, -5, 6], [5, -4, 5]]) { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
-    at(3, () => { g.rotate(0.6); g.fillRect(-9, -3, 18, 6); for (const x of [-10, 10]) for (const y of [-3.5, 3.5]) { g.beginPath(); g.arc(x, y, 4.2, 0, 7); g.fill(); } });
+    const radial = (r, a = 1, x = 0, y = 0, k = 0.45) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(0.4, `rgba(255,255,255,${a * k})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    at(0, () => { radial(15, 0.9); for (let i = 0; i < 14; i++) { const a = i * 0.449 + (i % 3) * 0.12, l = 9 + (i * 7) % 6; g.save(); g.rotate(a); const q = g.createLinearGradient(0, 0, 0, -l); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-1.5, 0); g.lineTo(0, -l); g.lineTo(1.5, 0); g.fill(); g.restore(); } radial(6, 1, 0, 0, 0.9); }); at(1, () => radial(15.5));
+    at(2, () => { for (const [x, y, r] of [[0, 1, 11], [-6, 3, 8], [6, 3, 8], [-3, -5, 8], [5, -4, 7], [0, 6, 7]]) radial(r, 0.55, x, y, 0.62); });
+    at(3, () => { g.rotate(0.6); const q = g.createLinearGradient(0, -8, 0, 8); q.addColorStop(0, '#fff'); q.addColorStop(1, '#a89a90'); g.fillStyle = q; g.beginPath(); g.roundRect(-9, -2.8, 18, 5.6, 1); g.fill(); for (const x of [-9.5, 9.5]) for (const y of [-3.2, 3.2]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } });
     at(4, () => { g.beginPath(); g.ellipse(0, 5, 7, 6, 0, 0, 7); g.fill(); for (const [x, y] of [[-9, -2], [-3.5, -7], [3.5, -7], [9, -2]]) { g.beginPath(); g.ellipse(x, y, 2.8, 3.8, 0, 0, 7); g.fill(); } });
-    at(5, () => { g.lineWidth = 2.4; for (let i = 0; i < 3; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, -13); g.lineTo(0, 13); g.moveTo(-4, -10); g.lineTo(0, -6); g.lineTo(4, -10); g.moveTo(-4, 10); g.lineTo(0, 6); g.lineTo(4, 10); g.stroke(); } });
-    at(6, () => { radial(15, 0.8); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -14); g.quadraticCurveTo(12, 0, 7, 9); g.quadraticCurveTo(0, 16, -7, 9); g.quadraticCurveTo(-12, 2, -4, -4); g.fill(); });
-    at(7, () => { g.rotate(0.5); g.beginPath(); g.ellipse(0, 0, 5, 10, 0, 0, 7); g.fill(); }); at(8, () => { g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-4, -5, 3, 0, 7); g.fill(); });
-    at(9, () => { g.beginPath(); g.moveTo(0, -15); g.lineTo(2.5, 0); g.lineTo(0, 15); g.lineTo(-2.5, 0); g.fill(); }); at(10, () => { g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.fillText('♪', 0, 10); });
-    at(11, () => { g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke(); }); at(12, () => { g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); }); at(13, () => star(5, 14, 6));
-    at(14, () => { g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-18, -2, -8, -16, 0, -5); g.bezierCurveTo(8, -16, 18, -2, 0, 12); g.fill(); }); at(15, () => { g.beginPath(); g.roundRect(-6, -5, 12, 10, 4); g.fill(); });
-  }));
+    at(5, () => { radial(12, 0.4); g.lineWidth = 1.5; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, -13); g.lineTo(0, 13); for (const e of [-1, 1]) { g.moveTo(-3.6, 10.5 * e); g.lineTo(0, 7 * e); g.lineTo(3.6, 10.5 * e); g.moveTo(-2.6, 6 * e); g.lineTo(0, 3.6 * e); g.lineTo(2.6, 6 * e); } g.stroke(); } });
+    at(6, () => { radial(15, 0.7); const q = g.createRadialGradient(0, 6, 0, 0, 3, 15); q.addColorStop(0, '#fff'); q.addColorStop(0.6, 'rgba(255,255,255,.85)'); q.addColorStop(1, 'rgba(255,255,255,.1)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, -14); g.quadraticCurveTo(12, 0, 7, 9); g.quadraticCurveTo(0, 16, -7, 9); g.quadraticCurveTo(-12, 2, -4, -4); g.fill(); });
+    at(7, () => { g.rotate(0.5); const q = g.createLinearGradient(0, -12, 0, 12); q.addColorStop(0, '#fff'); q.addColorStop(1, '#e8a8b8'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 11); g.bezierCurveTo(-9, 4, -7, -9, -2, -11); g.lineTo(0, -8.5); g.lineTo(2, -11); g.bezierCurveTo(7, -9, 9, 4, 0, 11); g.fill(); });
+    at(8, () => { const q = g.createRadialGradient(0, 0, 8, 0, 0, 13); q.addColorStop(0, 'rgba(255,255,255,.05)'); q.addColorStop(0.75, 'rgba(255,255,255,.35)'); q.addColorStop(0.92, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); radial(5, 1, -5, -6); radial(3, 0.8, 6, 6); });
+    at(9, () => { const q = g.createLinearGradient(0, -15, 0, 15); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, '#fff'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, -15); g.quadraticCurveTo(3, 0, 0, 15); g.quadraticCurveTo(-3, 0, 0, -15); g.fill(); }); at(10, () => { g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.fillText('♪', 0, 10); });
+    at(11, () => { const q = g.createRadialGradient(0, 0, 8, 0, 0, 15.5); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.65, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(-16, -16, 32, 32); }); at(12, () => { radial(14, 1, 0, 0, 0.9); }); at(13, () => star(5, 14, 6));
+    at(14, () => { g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-18, -2, -8, -16, 0, -5); g.bezierCurveTo(8, -16, 18, -2, 0, 12); g.fill(); }); at(15, () => { const q = g.createLinearGradient(0, -6, 0, 6); q.addColorStop(0, '#fff'); q.addColorStop(1, '#888'); g.fillStyle = q; g.beginPath(); g.roundRect(-7, -5.5, 14, 11, 5); g.fill(); });
+  }), { wrap: false, aniso: 1 });
 }
 class Pool {
   constructor(n, map, additive) {
@@ -76,11 +76,11 @@ export class FX {
     const P = t.m.geometry.attributes.position, C = t.m.geometry.attributes.color; t.m.visible = t.h.length > 1; if (!t.m.visible) return;
     for (let i = 0; i < t.n; i++) { const h = t.h[Math.min(i, t.h.length - 1)]; P.setXYZ(i * 2, h[0], h[1], h[2]); P.setXYZ(i * 2 + 1, h[3], h[4], h[5]); const a = 0.55 * Math.max(0, 1 - i / (t.h.length - 1)); C.setXYZW(i * 2, t.c.r, t.c.g, t.c.b, a); C.setXYZW(i * 2 + 1, t.c.r, t.c.g, t.c.b, 0); } P.needsUpdate = C.needsUpdate = true; }
   projMesh(type) {
-    const g = new Geo();
-    if (type === 'duck') duckGeo(g, 0.95, M.t(0, -0.2, 0));
-    if (type === 'ice') { for (const [x, y, z, a, b, l] of [[0, 0, 0, 0, 1.57, 0.42], [-0.1, 0.1, 0.1, 0.7, 1.2, 0.28], [-0.1, -0.1, -0.1, -0.7, 1.9, 0.28], [-0.12, 0.05, -0.14, -0.9, 1.4, 0.24], [-0.1, -0.12, 0.12, 0.8, 1.8, 0.24]]) g.at(M.trs([x, y, z], [a, 0, -b])).loft([[-l, 0.02, 0.02], [0, 0.13, 0.13], [l, 0.01, 0.01]], (X, Y, Z, nx, ny) => (ny > 0.2 ? 0xffffff : ny > -0.3 ? 0x9ce6ff : 0x4aa8f0), { n: 5 }); g.at(null); }
-    if (type === 'leash') g.ball(0, 0, 0, 0.12, 0.12, 0.12, (x, y, z) => (Math.abs(y - x * 0.6) < 0.025 ? 0xffffff : 0xc8f03a), { n: 9, k: 7 });
-    const m = new THREE.Mesh(g.build(), type === 'ice' ? glowMat() : propMat()); if (type === 'leash') { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), basic({ color: 0xd8302a })); this.scene.add(l); m.userData.line = l; } return m;
+    const k = new Kit();
+    if (type === 'duck') duck(k, 0.95, M.t(0, -0.2, 0));
+    if (type === 'ice') for (const [x, y, z, a, b, l] of [[0, 0, 0, 0, 1.57, 0.42], [-0.1, 0.1, 0.1, 0.7, 1.2, 0.28], [-0.1, -0.1, -0.1, -0.7, 1.9, 0.28], [-0.12, 0.05, -0.14, -0.9, 1.4, 0.24], [-0.1, -0.12, 0.12, 0.8, 1.8, 0.24]]) k.add('gloss', lathe([[0.001, -l], [0.1, -l * 0.2], [0.13, 0], [0.09, l * 0.4], [0.001, l]], 6).toNonIndexed(), (X, Y, Z, nx, ny) => mix(0x4aa8f0, 0xf4fcff, ny * 0.5 + 0.55), { m: M.trs([x, y, z], [a, 0, -b]) }).add('glow', lathe([[0.001, -l * 0.7], [0.05, 0], [0.001, l * 0.7]], 6), 0xd8f6ff, { m: M.trs([x, y, z], [a, 0, -b]) });
+    if (type === 'leash') { const s = ball(0.12, 0.12, 0.12, 24); k.add('matte', s, (x, y, z) => mix(0xc8f03a, 0xffffff, 1.6 - Math.abs(y - Math.sin(Math.atan2(z, x) * 2) * 0.06) * 90)); }
+    const S = stock(), m = k.build(S); if (type === 'leash') { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 10).rotateX(Math.PI / 2).translate(0, 0, 0.5), basic({ color: 0xd8302a })); this.scene.add(l); m.userData.line = l; } return m;
   }
   syncProj(list, hand, t) {
     for (const p of list) { let m = this.proj.get(p); if (!m) { m = this.projMesh(p.type); this.proj.set(p, m); this.scene.add(m); } m.position.set(p.x, p.y, p.z); m.rotation.y = -Math.atan2(p.dz, p.dx);
@@ -92,9 +92,10 @@ export class FX {
   leashHold(a, b, on) { if (!this.lh) { this.lh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), basic({ color: 0xd8302a })); this.scene.add(this.lh); } this.lh.visible = !!on; if (on) { this.lh.position.copy(a); this.lh.lookAt(b); this.lh.scale.z = a.distanceTo(b); } }
   laser(from, dir, len) { if (!this.lz) { this.lz = [0xff2a1a, 0xffe0c0].map((c, i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(i ? 0.03 : 0.085, i ? 0.03 : 0.085, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: i ? 1 : 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.renderOrder = 7; this.scene.add(m); return m; }); } for (const m of this.lz) { m.visible = !!from; if (from) { m.position.copy(from); m.lookAt(from.x + dir.x, from.y + dir.y, from.z + dir.z); const k = 1 + Math.random() * 0.35; m.scale.set(k, k, len); } } }
   box(x, z) { // REDUNDANCY: somebody's desk, in a box, from above
-    const g = new Geo(), t = 0.04, w = 0.9, h = 0.5; const C = 0xb98a55; for (const [a, b, c, d] of [[w / 2, 0, t, w * 0.8], [-w / 2, 0, t, w * 0.8], [0, w * 0.4, w, t], [0, -w * 0.4, w, t]]) g.box(a, h / 2, b, c, h, d, C); g.box(0, t, 0, w, t, w * 0.8, 0x8a6034); for (const [a, b, r] of [[w / 2 + 0.1, 0, -0.5], [-w / 2 - 0.1, 0, 0.5]]) g.at(M.trs([a, h - 0.03, b], [0, 0, r])).box(0, 0, 0, 0.26, 0.02, w * 0.8, 0xd0a56c).at(null);
-    g.box(0.3, h + 0.1, 0.22, 0.03, 0.26, 0.2, 0x2f6f3a); g.box(-0.28, h + 0.05, -0.2, 0.12, 0.16, 0.12, 0xf4f4f0); g.tube([[0.3, h, -0.2], [0.33, h + 0.3, -0.22]], 0.02, 0x3f7a35); g.ball(0.34, h + 0.38, -0.22, 0.14, 0.1, 0.14, 0x57a548);
-    const m = new THREE.Mesh(g.build(), propMat()); m.position.set(x, 5, z); this.scene.add(m); this.things.push({ m, vy: 0, box: 1, life: 1e9 }); return m;
+    const k = new Kit(), w = 0.9, h = 0.5, C = 0xb98a55; for (const [a, b, c, d] of [[w / 2, 0, 0.03, w * 0.8], [-w / 2, 0, 0.03, w * 0.8], [0, w * 0.4, w, 0.03], [0, -w * 0.4, w, 0.03]]) k.add('matte', box(c, h, d, 0.006), C, { m: M.t(a, h / 2, b) }); k.add('matte', box(w, 0.03, w * 0.8, 0.006), 0x8a6034, { m: M.t(0, 0.03, 0) }); for (const e of [-1, 1]) k.add('matte', box(0.28, 0.02, w * 0.8, 0.006), 0xd0a56c, { m: M.trs([e * (w / 2 + 0.11), h - 0.05, 0], [0, 0, -0.5 * e]) });
+    k.add('gloss', lathe([[0, 0], [0.06, 0], [0.06, 0.15], [0.052, 0.15], [0.05, 0.03]], 20), 0xf4f4f0, { m: M.t(-0.28, h - 0.05, -0.18) }).add('matte', box(0.03, 0.26, 0.2, 0.006), 0x2f6f3a, { m: M.t(0.3, h + 0.05, 0.22) }).add('matte', box(0.03, 0.24, 0.2, 0.006), 0xa83a3a, { m: M.trs([0.25, h + 0.04, 0.22], [0, 0, 0.12]) }).add('paint', lathe([[0, 0], [0.08, 0], [0.1, 0.16], [0, 0.15]], 16), 0xd8d2c4, { m: M.t(0.22, h - 0.05, -0.2) });
+    for (let i = 0; i < 11; i++) { const a = i * 2.4; k.add('paint', grid(3, 7, (u, v) => { const q = (u - 0.5) * 0.1 * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.06)), d = Math.sin(v * 1.3) * 0.22, y = h + 0.08 + Math.sin(v * 1.9) * 0.3 - v * v * 0.1; return [0.22 + Math.cos(a) * d - Math.sin(a) * q, y, -0.2 + Math.sin(a) * d + Math.cos(a) * q]; }), 0x57a548); } duck(k, 0.24, M.t(-0.05, h - 0.06, 0.1));
+    const m = k.build(stock()); m.position.set(x, 5, z); this.scene.add(m); this.things.push({ m, vy: 0, box: 1, life: 1e9 }); return m;
   }
   ambient(stage, mid, t) {
     if (stage.petals && Math.random() < stage.petals) this.n.add({ x: mid.x + S(6), y: R(4, 2.5), z: mid.z + S(6), vx: R(1, 0.3), vy: -0.55, vz: S(0.4), s: 0.13, life: 240, c: [0xffc0cc, 0xff9ab0][Math.random() * 2 | 0], tile: tl('petal'), vr: S(4), rot: R(6), a: 1 });

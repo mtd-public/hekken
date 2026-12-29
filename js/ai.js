@@ -3,7 +3,7 @@ import { BTN } from './data.js';
 const { LP, RP, LK, RK, SP, TH, GU, SS } = BTN;
 // level 0..4: [reaction frames, block chance, aggression, combo skill, throw break]
 const LV = [[30, 0.22, 0.35, 0.1, 0.05], [24, 0.4, 0.5, 0.35, 0.15], [18, 0.56, 0.65, 0.6, 0.35], [13, 0.7, 0.8, 0.85, 0.55], [9, 0.82, 0.92, 1, 0.75]];
-const REACH = { kazoomi: 1.35, pawl: 1.4, subwoofer: 1.4, scorpooch: 1.3, woof: 1.35, swe: 1.4 };
+const REACH = { kazoomi: 1.35, pawl: 1.4, subwoofer: 1.4, scorgion: 1.3, woof: 1.35, swe: 1.4 };
 
 export class CPU {
   constructor(i, level = 2) { this.i = i; this.setLevel(level); this.plan = []; this.wait = 20; this.seen = null; this.out = { rel: true, f: 0, v: 0, b: 0 }; }
@@ -52,9 +52,9 @@ export class CPU {
     const r = R();
     if (d > 3) {
       if (r < 0.3) this.do([2, 1, 0, 0], [2, 0, 0, 0], [Math.floor(16 + R() * 14), 1, 0, 0], ...(R() < 0.4 ? [[2, 1, 0, R() < 0.5 ? RK : RP]] : []));
-      else if (r < 0.55 && ['subwoofer', 'scorpooch', 'swe'].includes(me.id)) this.do([2, 0, 0, SP], [8, 0, 0, 0]);
+      else if (r < 0.55 && ['subwoofer', 'scorgion', 'swe'].includes(me.id)) this.do([2, 0, 0, SP], [8, 0, 0, 0]);
       else if (r < 0.65 && me.id === 'kazoomi') this.do([2, 0, -1, SP], [8, 0, 0, 0]);
-      else if (r < 0.72 && me.id === 'scorpooch') this.do([2, 1, 0, SP], [8, 0, 0, 0]);
+      else if (r < 0.72 && me.id === 'scorgion') this.do([2, 1, 0, SP], [8, 0, 0, 0]);
       else this.do([Math.floor(14 + R() * 24), 1, 0, 0]);
     } else if (d > hr + 0.15) {
       if (r < 0.34) this.do([Math.floor(5 + R() * 10), 1, 0, 0], this.poke(R, me));
@@ -79,9 +79,9 @@ export class CPU {
   poke(R) { const r = R(); return r < 0.3 ? [2, 0, 0, LP] : r < 0.55 ? [2, 0, 0, LK] : r < 0.7 ? [2, 0, 0, RK] : r < 0.85 ? [2, 1, 0, RP] : [2, 0, -1, LK]; }
   string(R, me) {
     const a = [[2, 0, 0, LP], [7, 0, 0, 0]], n = me.id;
-    if (n === 'swe' || n === 'subwoofer' || n === 'scorpooch') a.push([2, 0, 0, LP], [9, 0, 0, 0]);
+    if (n === 'swe' || n === 'subwoofer' || n === 'scorgion') a.push([2, 0, 0, LP], [9, 0, 0, 0]);
     a.push([2, 0, 0, n === 'subwoofer' ? LK : RP], [11, 0, 0, 0]);
-    if (R() < 0.35 + this.skill * 0.5) a.push([2, n === 'swe' ? 1 : 0, 0, { kazoomi: RK, pawl: RP, subwoofer: RK, scorpooch: LP, woof: RP, swe: SP }[n]], [8, 0, 0, 0]);
+    if (R() < 0.35 + this.skill * 0.5) a.push([2, n === 'swe' ? 1 : 0, 0, { kazoomi: RK, pawl: RP, subwoofer: RK, scorgion: LP, woof: RP, swe: SP }[n]], [8, 0, 0, 0]);
     this.do(...a);
   }
 }

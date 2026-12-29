@@ -36,7 +36,7 @@ test('throw connects, can be broken, and whiffs on crouch', () => {
 });
 test('ice freezes, leash pulls, ctrl+z refunds health', () => {
   let m = start('subwoofer'); place(m, 3); let fr = false; for (let i = 0; i < 90; i++) { m.step(i < 2 ? inp({ b: BTN.SP }) : N, N); fr ||= m.f[1].state === 'frozen'; } assert.ok(fr);
-  m = start('scorpooch'); place(m, 3.5); press(m, BTN.SP, {}, N, 60); assert.ok(m.dist() < 1.4, `dist ${m.dist()}`);
+  m = start('scorgion'); place(m, 3.5); press(m, BTN.SP, {}, N, 60); assert.ok(m.dist() < 1.4, `dist ${m.dist()}`);
   m = start('kazoomi', 'swe'); place(m, 1); press(m, BTN.RP, {}, N, 60); const hp = m.f[1].hp; for (let i = 0; i < 40; i++) m.step(N, i < 2 ? inp({ b: BTN.SP, v: -1 }) : N); assert.ok(m.f[1].hp > hp);
 });
 test('every special can actually land from some range', () => {

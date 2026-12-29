@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>turntable (dev)</title><body style="margin:0;background:#556"><script type="module">
+// ?c=id&v=side,front,three,back,head  -- close look at a sculpt in its bind pose
+import * as THREE from '../vendor/three.min.js'; THREE.ColorManagement.enabled=false;
+import { loadModels } from '../js/models.js'; import { Rig } from '../js/rig.js'; import { mk } from '../js/pose.js'; import { shared } from '../js/tex.js'; shared.snap.value=0;
+const q=new URLSearchParams(location.search), ids=(q.get('c')||'kazoomi').split(','), vs=(q.get('v')||'side,three,front,back,head,headf').split(','); await loadModels(ids);
+const W=innerWidth,H=innerHeight,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.outputColorSpace=THREE.LinearSRGBColorSpace; r.setSize(W,H); r.setScissorTest(true); document.body.append(r.domElement);
+const S=new THREE.Scene(); S.background=new THREE.Color(0x7c8798); S.add(new THREE.AmbientLight(0xffffff,1.25)); const d=new THREE.DirectionalLight(0xfff0dd,2.3); S.add(d,d.target); const d2=new THREE.DirectionalLight(0x88aaff,.8); S.add(d2);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshLambertMaterial({color:0x8a8f98})); fl.rotation.x=-Math.PI/2; S.add(fl);
+const n=ids.length*vs.length, cols=+q.get('cols')||Math.min(n,3), rows=Math.ceil(n/cols); let k=0;
+for(const id of ids){ const g=new Rig(id,{}); S.add(g.root,g.shadow); g.setKO(q.get('ko')); g.showKeyboard=q.get('kb'); g.showDuck=q.get('duck'); g.apply(mk(null,{jaw:+(q.get('j')??1),prop:q.get('kb')||q.get('duck')?1:0}),{time:0}); g.root.updateMatrixWorld(true); g.updateShadow(); const P=g.points(), hd=P.head, z=+q.get('z')||1;
+ for(const v of vs){ const X=k%cols,Y=Math.floor(k/cols); k++; const cam=new THREE.PerspectiveCamera(22,(W/cols)/(H/rows),.05,60), h=v.startsWith('head'), c=h?new THREE.Vector3(hd.x+.02,hd.y-.09,0):new THREE.Vector3(-.28,g.dims.tall*.5,0), a={side:0,three:.75,front:1.57,back:2.5,top:0,head:.35,headf:1.35,headt:.9,rear:3.14+.6}[v]??0, D=(h?1.25:3.7)/z; cam.position.set(c.x+Math.sin(a)*D,c.y+(v==='top'?D:h?.12:.35),c.z+Math.cos(a)*D); cam.lookAt(c); cam.updateMatrixWorld(); d.position.set(Math.sin(a+.5)*4,5,Math.cos(a+.5)*4); d2.position.set(Math.sin(a+3)*4,2,Math.cos(a+3)*4); r.setViewport(X*W/cols,H-(Y+1)*H/rows,W/cols,H/rows); r.setScissor(X*W/cols,H-(Y+1)*H/rows,W/cols,H/rows); r.render(S,cam); }
+ S.remove(g.root,g.shadow); }
+document.title='ready';
+</script>

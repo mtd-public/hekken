@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><title>Hekken reach table (dev)</title><pre id=o></pre><script type="module">
+// Prints how far each strike really reaches (metres from the fighter's origin) at its impact frame.
+import { Rig } from '../js/rig.js'; import { loadModels } from '../js/models.js'; import { STANCES, A, mk, sample, POSE_LEN, strikeFrame } from '../js/pose.js'; import { ROSTER } from '../js/data.js';
+const ids = ROSTER.map((r) => r.id); await loadModels(ids); const rows = {}, lines = [];
+for (const c of ROSTER) { const r = new Rig(c.id, {}), S = STANCES[c.stance], o = new Float32Array(POSE_LEN);
+  for (const k in A) { sample(o, k, strikeFrame(k), S, c.stance); r.apply(o); r.root.updateMatrixWorld(true); const P = r.points(); let b = null; for (const q of ['handL', 'handR', 'footL', 'footR', 'mouth', 'head']) if (!b || P[q].x > P[b].x + 0.02) b = q; (rows[k] ||= []).push(`${P[b].x.toFixed(2)}@${P[b].y.toFixed(2)} ${b.padEnd(5)}`); }
+  r.apply(Float32Array.from(S)); r.root.updateMatrixWorld(true); const P = r.points(); lines.push(`${c.id}: idle mouth ${P.mouth.x.toFixed(2)}@${P.mouth.y.toFixed(2)} head y ${P.head.y.toFixed(2)} hips x ${P.hips.x.toFixed(2)} y ${P.hips.y.toFixed(2)}`); }
+document.getElementById('o').textContent = lines.join('\n') + '\n\n' + 'move'.padEnd(12) + ids.map((i) => i.padEnd(17)).join('') + '\n' + Object.entries(rows).map(([k, v]) => k.padEnd(12) + v.join('  ')).join('\n'); document.title = 'ready';
+</script>

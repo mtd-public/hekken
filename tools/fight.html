@@ -1,11 +1,16 @@
-<!doctype html><meta charset=utf-8><body style="margin:0;background:#000"><canvas id=c style="width:100vw;height:100vh;image-rendering:pixelated"></canvas><script type=module>
-import { Screen } from '../js/render.js'; import { Director } from '../js/view.js'; import { Match } from '../js/sim.js'; import { CPU } from '../js/ai.js';
-const q=new URLSearchParams(location.search); const s=new Screen(document.getElementById('c')); s.setLook(q.get('look')||'arcade'); const au=new Proxy({}, {get:()=>()=>{}}); const d=new Director(s,au);
-const m=new Match({p1:q.get('a')||'kazoomi',p2:q.get('b')||'swe',stage:q.get('s')||'garden',seed:+q.get('seed')||5}); d.load(m); const c=[new CPU(0,3),new CPU(1,3)]; const N=+q.get('n')||300;
-if(q.get('p1x')){} const t0=performance.now(); let scr=(q.get('do')||'').split(',').filter(Boolean).map(x=>x.split(':').map(Number));
-for(let i=0;i<N;i++){ let i1=c[0].think(m), i2=c[1].think(m); if(q.get('do')!==null){ i1={rel:true,f:0,v:0,b:0}; i2={rel:true,f:0,v:0,b:0}; for(const [f,b,ff=0,v=0,p=0] of scr) if(i>=f&&i<f+2){ const o=p?i2:i1; o.b=b;o.f=ff;o.v=v; } if(i===117&&q.get('d')){ m.f[0].x=-q.get('d')/2; m.f[1].x=q.get('d')/2; } }
- if(q.get('wins')&&i===10){m.f[0].wins=1;} if(q.get('hp')&&i===118){m.f[1].hp=+q.get('hp');}
- m.step({...i1},{...i2}); d.tick(); m.ev.length=0; }
-if(q.get('replay')){ d.startReplay(); for(let i=0;i<+q.get('replay');i++) d.tickReplay(); }
-d.render(); window.info={ms:(performance.now()-t0)/N,calls:s.r.info.render}; document.title='ready'; window.M=m; console.warn('INFO',m.phase,m.f.map(f=>f.state+' '+f.hp).join(' | '),(performance.now()-t0)/N);
+<!doctype html><meta charset=utf-8><title>Hekken fight strip (dev)</title><body style="margin:0;background:#000;overflow:hidden"><canvas id=c style="display:block;width:100vw;height:100vh"></canvas><script type=module>
+// ?a=&b=&s=stage&n=300            one frame after n steps (CPU vs CPU)
+// ?n=130,140,150&cols=3           contact sheet
+// ?do=frame:buttons:f:v:player,…  scripted inputs instead of the CPU, &d=distance
+import { Screen } from '../js/render.js'; import { Director } from '../js/view.js'; import { Match } from '../js/sim.js'; import { CPU } from '../js/ai.js'; import { loadModels } from '../js/models.js';
+const q=new URLSearchParams(location.search), A=q.get('a')||'kazoomi', B=q.get('b')||'swe'; await loadModels([...new Set([A,B])]);
+const ns=(q.get('n')||'300').split(',').flatMap(x=>{ const [a,b,c]=x.split('-').map(Number); return b?Array.from({length:Math.floor((b-a)/(c||8))+1},(_,i)=>a+i*(c||8)):[a]; }), sheet=ns.length>1, cols=+q.get('cols')||Math.ceil(Math.sqrt(ns.length)), W=innerWidth, H=innerHeight, cv=document.getElementById('c'); let out;
+if(sheet){ out=document.createElement('canvas'); out.width=W; out.height=H; out.style.cssText='position:absolute;inset:0'; document.body.append(out); }
+const s=new Screen(cv,{preserve:true}); s.setLook(q.get('look')||'ps2'); const au=new Proxy({}, {get:()=>()=>{}}), d=new Director(s,au), m=new Match({p1:A,p2:B,stage:q.get('s')||'garden',seed:+q.get('seed')||5}); d.load(m); const c=[new CPU(0,3),new CPU(1,3)];
+const t0=performance.now(), scr=(q.get('do')||'').split(',').filter(Boolean).map(x=>x.split(':').map(Number)), N=Math.max(...ns); let k=0; const Z=()=>({rel:true,f:0,v:0,b:0});
+const w=W/cols, rows=Math.ceil(ns.length/cols), h=Math.min(H/rows,w*H/W), snap=(l)=>{ d.render(); if(!out) return; const g=out.getContext('2d'), x=(k%cols)*w, y=Math.floor(k/cols)*h; g.drawImage(cv,x,y,w-2,h-2); g.fillStyle='#fff'; g.font='bold 14px sans-serif'; g.fillText(l,x+6,y+16); k++; };
+for(let i=0;i<=N;i++){ let i1,i2; if(q.has('do')){ i1=Z(); i2=Z(); for(const [f,b,ff=0,v=0,p=0,len=2] of scr) if(i>=f&&i<f+len){ const o=p?i2:i1; o.b|=b;o.f=ff||o.f;o.v=v||o.v; } if(i===117&&q.get('d')){ m.f[0].x=-q.get('d')/2; m.f[1].x=q.get('d')/2; } } else { i1=c[0].think(m); i2=c[1].think(m); }
+ if(q.get('wins')&&i===10) m.f[0].wins=1; if(q.get('hp')&&i===118) m.f[1].hp=+q.get('hp'); m.step({...i1},{...i2}); d.tick(); m.ev.length=0; if(ns.includes(i)) snap(i+' '+m.f.map(f=>f.state+(f.move?':'+f.move.id:'')).join(' / ')); }
+if(q.get('replay')){ d.startReplay(); for(let i=0;i<+q.get('replay');i++) d.tickReplay(); d.render(); }
+window.M=m; document.title='ready'; console.warn('INFO',m.phase,m.f.map(f=>f.state+' '+f.hp).join(' | '),((performance.now()-t0)/N).toFixed(2)+' ms/step',JSON.stringify(s.r.info.render));
 </script>
