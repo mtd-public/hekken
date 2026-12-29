@@ -178,7 +178,7 @@ export class Match {
     if (!f.airAtk) {
       if (t < m.startup * 0.42 || (m.tele && t <= m.tele + 2)) this.face(f, o.state === 'side' && !m.tele ? 0.02 : 0.16);
       const s0 = Math.floor(m.startup * 0.35), s1 = m.stepTo || m.startup, d = this.dist();
-      const k = t > s0 && t <= s1 && d > 0.85 ? (m.step || 0) / ((s1 - s0) * DT) : 0; f.vx = f.fx * k; f.vz = f.fz * k;
+      const k = t > s0 && t <= s1 && d > (m.otg ? 0.5 : Math.max(0.85, m.reach * 0.76)) ? (m.step || 0) / ((s1 - s0) * DT) : 0; f.vx = f.fx * k; f.vz = f.fz * k;
     }
     if (m.inv && t === m.inv[0]) f.invul = m.inv[1] - m.inv[0];
     if (m.tele && t === 10) this.emit('poof', { x: f.x, z: f.z, i: f.i });
@@ -237,7 +237,7 @@ export class Match {
     const fromProj = !!src;
     if (!fromProj) { if (h.multi) f.nextHit = f.mf + h.multi; f.hitIdx = h.idx || Math.max(1, f.hitIdx); }
     if (h.level === 't') return this.grab(f, o, h.grab);
-    const px = src ? src.x : (f.x + o.x) / 2 + f.fx * 0.15, pz = src ? src.z : (f.z + o.z) / 2 + f.fz * 0.15, py = src ? src.y : o.state === 'down' ? 0.25 : o.y + (h.level === 'h' ? 1.35 : h.level === 'l' ? 0.35 : 0.95);
+    const far = !src && this.dist() > 1.7, px = src ? src.x : far ? o.x - f.fx * 0.3 : (f.x + o.x) / 2 + f.fx * 0.15, pz = src ? src.z : far ? o.z - f.fz * 0.3 : (f.z + o.z) / 2 + f.fz * 0.15, py = src ? src.y : o.state === 'down' ? 0.25 : o.y + (h.level === 'h' ? 1.35 : h.level === 'l' ? 0.35 : 0.95);
     let dirx = o.x - (src ? src.x - src.vx * 0.05 : f.x), dirz = o.z - (src ? src.z - src.vz * 0.05 : f.z); const l = Math.hypot(dirx, dirz) || 1; dirx /= l; dirz /= l;
     const rest = fromProj ? 14 : h.startup + h.active + h.rec - f.mf;
     if (!fromProj) f.connected = true;

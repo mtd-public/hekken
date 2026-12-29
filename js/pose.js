@@ -33,6 +33,8 @@ export function mk(base, over) {
     if (typeof v === 'number') p[OFF[k]] = v;
     else for (let i = 0; i < v.length; i++) if (v[i] !== null) p[OFF[k] + i] = v[i];
   }
+  // a hunched character stays hunched inside poses authored for upright ones
+  if (base && base.hunch && over && !over.raw && !('flip' in over)) for (const k in base.hunch) if (k in over) p[OFF[k] + base.hunch[k][0]] += base.hunch[k][1];
   return p;
 }
 export function lerpPose(out, a, b, t) {
@@ -63,6 +65,8 @@ export const STANCES = {
   hunch: ST({ hip: [-.12, .7, 0], hr: [.62, .16, 0], ch: [.5, .06, 0], hd: [-.95, -.2, 0], lf: [.22, 0, -.26], rf: [-.36, 0, .28], lh: [.42, -.55, -.26], rh: [.5, -.42, .24], el: [.7, .7], kn: [.55, .55] }),
 };
 
+STANCES.hunch.hunch = { hr: [0, 0.4], ch: [0, 0.3], hd: [0, -0.55], hip: [1, -0.07] };
+
 // Shared poses (merged over the character's own stance) ------------------------
 export const P = {
   crouch: { hip: [0, .46, 0], hr: [.3, .4, 0], ch: [.2, .2, 0], hd: [-.35, -.5, 0], lf: [.32, 0, -.24], rf: [-.32, 0, .28], fp: [0, .4], kn: [.6, .8] },
@@ -82,13 +86,13 @@ export const P = {
   hitSpin: { hip: [0, .78, 0], hr: [.2, .3, .3], ch: [.2, .3, .2], hd: [.3, .4, .4], lh: [.2, -.1, -.9], rh: [.1, .1, .9], jaw: .8, ear: 1 },
   stun: { hip: [-.02, .78, 0], hr: [.16, .1, 0], ch: [.25, 0, 0], hd: [.35, 0, .3], lh: [.2, -.9, -.2], rh: [.2, -.9, .25], lf: [.15, 0, -.26], rf: [-.12, 0, .26], jaw: .6, ear: -1, tail: -1 },
   crumple: { hip: [-.1, .4, 0], hr: [.3, .1, 0], ch: [.45, 0, 0], hd: [.5, 0, .2], lf: [-.35, .1, -.2], rf: [-.45, .1, .22], fp: [1.2, 1.2], lh: [.2, -.8, -.3], rh: [.25, -.8, .3], jaw: .6, tail: -1 },
-  air: { hip: [0, .92, 0], hr: [-.2, 0, 0], ch: [-.3, 0, 0], hd: [-.3, 0, .1], lf: [.45, .3, -.2], rf: [.2, .12, .22], lh: [.4, .5, -.6], rh: [.2, .6, .6], jaw: 1, ear: 1, tail: -1 },
+  air: { raw: 1, hip: [0, .92, 0], hr: [-.2, 0, 0], ch: [-.3, 0, 0], hd: [-.3, 0, .1], lf: [.45, .3, -.2], rf: [.2, .12, .22], lh: [.4, .5, -.6], rh: [.2, .6, .6], jaw: 1, ear: 1, tail: -1 },
   down: { hip: [0, .92, 0], hr: [0, 0, 0], ch: [-.05, 0, 0], hd: [-.12, .3, 0], lf: [.12, .04, -.3], rf: [.32, .22, .26], lh: [.1, -.2, -1], rh: [.15, .25, .95], flip: -90 * D, jaw: .4, ear: -.4, tail: -1, kn: [.6, .8] },
   downKO: { hip: [0, .92, 0], hr: [0, 0, 0], ch: [-.05, 0, 0], hd: [-.1, .6, .1], lf: [.42, .5, -.24], rf: [.44, .48, .26], lh: [.62, -.05, -.32], rh: [.6, -.1, .34], fp: [.9, .9], flip: -90 * D, jaw: 1, ear: -.6, tail: -1, kn: [.6, .6] },
   getup: { hip: [0, .5, 0], hr: [.6, .3, 0], ch: [.4, .1, 0], hd: [-.5, -.3, 0], lf: [.2, 0, -.2], rf: [-.45, 0, .26], fp: [0, .8], lh: [.45, -.7, -.3], rh: [.3, -.5, .4], kn: [.6, .7] },
   frozen: { hip: [-.1, .82, 0], hr: [-.12, .3, 0], ch: [-.1, .1, 0], hd: [-.25, -.2, .1], lh: [.5, .35, -.45], rh: [.4, .5, .5], jaw: 1, ear: 1 },
   yanked: { hip: [.1, .82, 0], hr: [.5, .1, 0], ch: [.3, 0, 0], hd: [-.5, 0, 0], lf: [-.3, .1, -.2], rf: [-.5, .06, .2], lh: [.7, .2, -.4], rh: [.6, .3, .5], jaw: 1, ear: 1 },
-  held: { hip: [0, .92, 0], hr: [0, 0, 0], ch: [-.1, 0, 0], hd: [-.2, 0, 0], lf: [.2, .16, -.3], rf: [-.1, .08, .3], lh: [.3, .7, -.6], rh: [.2, .8, .6], jaw: 1, ear: 1, tail: -1 },
+  held: { raw: 1, hip: [0, .92, 0], hr: [0, 0, 0], ch: [-.1, 0, 0], hd: [-.2, 0, 0], lf: [.2, .16, -.3], rf: [-.1, .08, .3], lh: [.3, .7, -.6], rh: [.2, .8, .6], jaw: 1, ear: 1, tail: -1 },
 };
 
 const R = (d) => d * D;
@@ -151,7 +155,7 @@ export const LOOPS = {
   win_scorp: (t) => ({ hip: [0, .9, 0], hr: [.05, .2, 0], ch: [0, 0, 0], hd: [-.2, .1 * Math.sin(t * 2), 0], rh: [.35 + .35 * Math.cos(t * 9), .75, .1 + .35 * Math.sin(t * 9)], lh: [.1, -.5, -.4], el: [1, .5], lf: [.12, 0, -.2], rf: [-.1, 0, .22], prop: .6 }),
   win_woof: (t) => ({ hip: [0, .82, 0], hr: [.05, .2, 0], ch: [-.1, 0, .06 * Math.sin(t * 4)], hd: [-.2, 0, 0], lh: [.12, .42 + .06 * Math.sin(t * 8), -.7], rh: [.12, .42 + .06 * Math.sin(t * 8), .7], el: [1.4, 1.4], lf: [.1, 0, -.4], rf: [-.05, 0, .4], jaw: .6 + .4 * Math.sin(t * 8), ear: .3 }),
   // Begging. Successfully.
-  win_swe: (t) => ({ hip: [0, .46, 0], hr: [.1, 0, 0], ch: [.1, 0, .08 * Math.sin(t * 9)], hd: [-.25, .12 * Math.sin(t * 9), .25 * Math.sin(t * 2.2)], lf: [.3, 0, -.34], rf: [.28, 0, .34], kn: [1.2, 1.2], fp: [0, 0], lh: [.42, .08 + .05 * Math.sin(t * 9), -.16], rh: [.42, .08 - .05 * Math.sin(t * 9), .16], el: [.1, .1], jaw: .7 + .3 * Math.sin(t * 12), tail: 1 }),
+  win_swe: (t) => ({ raw: 1, hip: [0, .46, 0], hr: [.1, 0, 0], ch: [.1, 0, .08 * Math.sin(t * 9)], hd: [-.25, .12 * Math.sin(t * 9), .25 * Math.sin(t * 2.2)], lf: [.3, 0, -.34], rf: [.28, 0, .34], kn: [1.2, 1.2], fp: [0, 0], lh: [.42, .08 + .05 * Math.sin(t * 9), -.16], rh: [.42, .08 - .05 * Math.sin(t * 9), .16], el: [.1, .1], jaw: .7 + .3 * Math.sin(t * 12), tail: 1 }),
   dizzy: (t) => ({ ...P.stun, hr: [.16 + .08 * Math.sin(t * 3), .1, .14 * Math.sin(t * 2.4)], hd: [.35 + .15 * Math.sin(t * 2.4), 0, .4 * Math.cos(t * 2.4)] }),
 };
 

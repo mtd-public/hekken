@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "HEKKEN: King of Iron Paw",
+  "short_name": "Hekken",
+  "description": "A parody 3D arena fighter. Five dogs. One software engineer. Plays offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#1a0507",
+  "theme_color": "#1a0507",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

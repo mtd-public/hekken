@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HEKKEN: King of Iron Paw</title>
+<meta name="claude:search" content="Hekken is a playable parody of mid-1990s 3D arena fighting games. Five upright dogs and one hunched-over software engineer pretending to be a dog fight across three arenas with ring-outs, walls and finishers. Works with gamepad, touch and keyboard, for one or two players.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A parody 3D arena fighter. Five dogs. One software engineer. Plays offline on a tablet.">
+<meta name="theme-color" content="#1a0507">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hekken">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Fight view"></canvas>
+<div id="shade"></div>
+
+<div id="hud" hidden>
+  <div class="side p1"><div class="life"><i class="lag"></i><i class="hp"></i></div><div class="tag"><b class="nm"></b><span class="bones"></span></div></div>
+  <div class="clock"><b id="clock">60</b></div>
+  <div class="side p2"><div class="life"><i class="lag"></i><i class="hp"></i></div><div class="tag"><b class="nm"></b><span class="bones"></span></div></div>
+  <div class="combo p1"></div><div class="combo p2"></div>
+  <div class="call p1"></div><div class="call p2"></div>
+  <div id="rep" hidden>REPLAY</div>
+  <div id="tip"></div>
+</div>
+<div id="ann" aria-live="polite"></div>
+
+<div id="touch" hidden>
+  <div class="stick"><div class="nub"></div></div>
+  <div class="paw">
+    <div class="toe t1" data-b="LP">LP</div><div class="toe t2" data-b="RP">RP</div><div class="toe t3" data-b="LK">LK</div><div class="toe t4" data-b="RK">RK</div>
+    <div class="pad" data-b="SP">HECK!</div>
+    <div class="aux gu" data-b="GU">GUARD</div><div class="aux th" data-b="TH">GRAB</div>
+  </div>
+</div>
+<button id="pause" hidden aria-label="Pause">II</button>
+
+<main id="ui">
+  <section id="s-title" class="scr"><div class="logo"></div><p class="sub">The King of Iron Paw Tournament</p><p class="start" id="startmsg">Tap or press any button</p><p class="legal">No dogs were harmed. One engineer was. <span class="offline"></span></p></section>
+  <section id="s-menu" class="scr" hidden><div class="logo small"></div><nav class="list" id="menulist"></nav><p class="desc" id="menudesc"></p><p class="legal"><span class="offline"></span></p></section>
+  <section id="s-select" class="scr" hidden><h1 id="selhead">Select your puppy</h1><p id="selhint"></p><div class="grid" id="grid"></div><div class="info i1"></div><div class="info i2"></div></section>
+  <section id="s-stage" class="scr" hidden><h1>Select your walk</h1><div class="stages" id="stages"></div></section>
+  <section id="s-vs" class="scr" hidden><div class="vs a"><img alt=""><b></b><span></span></div><div class="vsx">VS</div><div class="vs b"><img alt=""><b></b><span></span></div><p id="vsstage"></p></section>
+  <section id="s-quote" class="scr" hidden><img id="qimg" alt=""><div class="qbox"><b id="qname"></b><p id="qtext"></p></div><nav class="list row" id="qlist"></nav></section>
+  <section id="s-panel" class="scr" hidden><div class="panel"><h1 id="phead"></h1><div id="pbody"></div><nav class="list" id="plist"></nav></div></section>
+</main>
+<noscript>Hekken needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

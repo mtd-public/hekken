@@ -1,0 +1,6 @@
+// node tools/sheet.mjs out.png cols w h url1 url2 ...   (contact sheet of dev shots, one browser, parallel pages)
+import { serve, launch } from './shot.mjs'; import { execFileSync } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
+const [, , out, cols, w, h, ...urls] = process.argv; const { s, url } = await serve(), b = await launch(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sheet-'));
+let i = 0; const work = async () => { while (i < urls.length) { const k = i++; const p = await b.newPage({ viewport: { width: +w, height: +h } }); p.on('pageerror', (e) => console.log('ERR', urls[k], e.message)); await p.goto(url + urls[k]); await p.waitForFunction(() => document.title === 'ready', null, { timeout: 25000 }).catch(() => console.log('timeout', urls[k])); await p.screenshot({ path: path.join(dir, String(k).padStart(3, '0') + '.png') }); await p.close(); } };
+await Promise.all([work(), work(), work(), work()]); await b.close(); s.close();
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(dir, '%03d.png'), '-vf', `tile=${cols}x${Math.ceil(urls.length / cols)}:padding=4`, '-frames:v', '1', out]); fs.rmSync(dir, { recursive: true });

@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#000"><canvas id=c style="width:100vw;height:100vh;image-rendering:pixelated"></canvas><script type=module>
+import { Screen } from '../js/render.js'; import { Director } from '../js/view.js'; import { Match } from '../js/sim.js'; import { CPU } from '../js/ai.js';
+const q=new URLSearchParams(location.search); const s=new Screen(document.getElementById('c')); s.setLook(q.get('look')||'arcade'); const au=new Proxy({}, {get:()=>()=>{}}); const d=new Director(s,au);
+const m=new Match({p1:q.get('a')||'kazoomi',p2:q.get('b')||'swe',stage:q.get('s')||'garden',seed:+q.get('seed')||5}); d.load(m); const c=[new CPU(0,3),new CPU(1,3)]; const N=+q.get('n')||300;
+if(q.get('p1x')){} const t0=performance.now(); let scr=(q.get('do')||'').split(',').filter(Boolean).map(x=>x.split(':').map(Number));
+for(let i=0;i<N;i++){ let i1=c[0].think(m), i2=c[1].think(m); if(q.get('do')!==null){ i1={rel:true,f:0,v:0,b:0}; i2={rel:true,f:0,v:0,b:0}; for(const [f,b,ff=0,v=0,p=0] of scr) if(i>=f&&i<f+2){ const o=p?i2:i1; o.b=b;o.f=ff;o.v=v; } if(i===117&&q.get('d')){ m.f[0].x=-q.get('d')/2; m.f[1].x=q.get('d')/2; } }
+ if(q.get('wins')&&i===10){m.f[0].wins=1;} if(q.get('hp')&&i===118){m.f[1].hp=+q.get('hp');}
+ m.step({...i1},{...i2}); d.tick(); m.ev.length=0; }
+if(q.get('replay')){ d.startReplay(); for(let i=0;i<+q.get('replay');i++) d.tickReplay(); }
+d.render(); window.info={ms:(performance.now()-t0)/N,calls:s.r.info.render}; document.title='ready'; window.M=m; console.warn('INFO',m.phase,m.f.map(f=>f.state+' '+f.hp).join(' | '),(performance.now()-t0)/N);
+</script>
