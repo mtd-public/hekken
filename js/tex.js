@@ -18,25 +18,6 @@ export function tex(c, { repeat, smooth = false } = {}) {
   return t;
 }
 
-let atlas;
-export function atlasTex() {
-  if (atlas) return atlas;
-  const S = 32, r = rng(7);
-  atlas = tex(canvas(S * 4, S * 4, (g) => {
-    g.fillStyle = '#fff'; g.fillRect(0, 0, S * 4, S * 4);
-    const g8 = (v) => { v = Math.max(0, Math.min(255, v | 0)); return `rgb(${v},${v},${v})`; };
-    const tile = (i, f) => { const X = (i % 4) * S, Y = Math.floor(i / 4) * S; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { g.fillStyle = g8(f(x, y)); g.fillRect(X + x, Y + y, 1, 1); } };
-    tile(1, (x, y) => 236 + 19 * Math.sin(x * 1.9 + Math.sin(y * 0.7) * 2) - r() * 34);          // fur
-    tile(2, (x, y) => 246 - ((x + y) % 4 === 0 ? 16 : 0) - r() * 14 - (Math.sin(x * 0.4 + y * 0.1) > 0.8 ? 26 : 0)); // cloth
-    tile(3, () => 240 - r() * 44);                                                               // leather
-    tile(4, (x, y) => 200 + 55 * Math.abs(Math.sin(y * 0.35 + x * 0.05)) - r() * 16);            // metal
-    tile(5, (x, y) => 232 - ((x * 3 + y) % 5 === 0 ? 40 : 0) - r() * 26);                         // denim
-    tile(6, (x, y) => 205 + 50 * Math.abs(Math.sin(x * 0.8) * Math.cos(y * 0.8)) - r() * 14);     // curly
-    tile(7, (x, y) => 225 - (Math.sin(y * 0.9 + Math.sin(x * 0.5) * 2.5) > 0.35 ? 70 : 0) - r() * 20); // brindle
-  }));
-  return atlas;
-}
-
 export const shared = { grid: { value: new THREE.Vector2(320, 240) }, snap: { value: 1 }, mirT: { value: null }, mirM: { value: new THREE.Matrix4() }, mirOn: { value: 0 } };
 // PS1-style vertex snapping: positions land on a coarse screen grid, so edges wobble.
 export function retro(mat) {
@@ -56,5 +37,4 @@ export function wet(mat, { k = 0.6, base = 0.15, bend = 0.06, soft = 0, mask = '
     s.fragmentShader = 'uniform sampler2D mirT; uniform float mirOn; varying vec4 vMir; varying vec3 vWp;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `if (mirOn > .5) { vec3 V = normalize(vViewPosition), G = normalize(vNormal); vec3 rf = texture2D(mirT, vMir.xy / vMir.w + (normal - G).xy * ${f(bend)}, ${f(soft)}).rgb; float fr = pow(1. - clamp(dot(V, G), 0., 1.), 2.5); outgoingLight = mix(outgoingLight, rf, ${f(k)} * mix(${f(base)}, 1., fr) * clamp(${mask}, 0., 1.)); }\n#include <opaque_fragment>`); };
   mat.customProgramCacheKey = () => `wet${k},${base},${bend},${soft},${mask}`; return mat;
 }
-export const lambert = (o) => retro(new THREE.MeshLambertMaterial(o));
 export const basic = (o) => retro(new THREE.MeshBasicMaterial(o));

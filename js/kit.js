@@ -89,4 +89,4 @@ export function duck(k, s = 1, m = null) {
   put(ball(0.1, 0.024, 0.085, 16), 0xff7a1a, [0.285, 0.418, 0], [0, 0, 0.12]); put(ball(0.075, 0.02, 0.07, 14), 0xe85f10, [0.27, 0.398, 0], [0, 0, -0.2]);
 }
 export { clamp, rng, canvas, wet };
-export const drop = (...k) => { for (const q of k) { const T = cache.get(q); cache.delete(q); for (const t of Object.values(T || {})) if (t && t.isTexture) t.dispose(); } };
+export const drop = (...k) => { for (const q of k) { const T = cache.get(q); cache.delete(q); for (const t of Object.values(T || {}).flat()) if (t && t.isTexture) t.dispose(); } };

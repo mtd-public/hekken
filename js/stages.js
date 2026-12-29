@@ -75,7 +75,7 @@ const gardenTex = () => once('garden', () => {
 });
 class Garden extends Stage {
   constructor() {
-    super(); const T = gardenTex(), r = rng(3); this.fog = new THREE.Fog(0xf2b98a, 10, 86); this.bg = 0xe8a068; this.bloom = 0.5; this.tint = 0xfff4e6; this.light(0xffe4da, 0xae8480, 2.9, 0xfff0d8, 2.7, [4, 6, 5], 0xff6a4a, 1.7, [-6, 3, -7]);
+    super(); const T = gardenTex(), r = rng(3); this.fog = new THREE.Fog(0xf0b484, 15, 88); this.bg = 0xe8a068; this.bloom = 0.5; this.tint = 0xfff4e6; this.light(0xffe0d4, 0xa67c78, 2.7, 0xfff0d8, 2.7, [4, 6, 5], 0xff6a4a, 1.7, [-6, 3, -7]);
     this.floor = floorMesh(240, 240, own(wet(new THREE.MeshPhongMaterial({ map: T.slab, normalMap: T.slabN, specular: 0x6a4a30, shininess: 30, normalScale: new THREE.Vector2(0.9, 0.9) }), { k: 0.75, base: 0.16, bend: 0.06, soft: 1.3, mask: '.42 + .75 * smoothstep(.35, .72, .5 + .5 * sin(vWp.x * .53 + sin(vWp.z * .71) * 1.7) * sin(vWp.z * .47 + sin(vWp.x * .39) * 2.1))' }))); this.g.add(this.floor);
     this.litter = floorMesh(240, 240, own(new THREE.MeshLambertMaterial({ map: T.litter, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))); this.litter.position.y = 0.003; this.g.add(this.litter); this.wet = [this.floor, this.litter];
     this.sky(T.sky, 120, 90, 29.6);
@@ -228,7 +228,7 @@ class Office extends Stage {
     const card = (t, w, h, x, y, z, ry, lit, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), own((lit ? lam : flat)({ map: t, vertexColors: false, ...o }))); m.position.set(x, y, z); m.rotation.y = ry; this.g.add(m); return m; };
     // cubicle walls around the arena: visible from inside only
     [[0, -H, 0], [0, H, Math.PI], [-H, 0, Math.PI / 2], [H, 0, -Math.PI / 2]].forEach(([x, z, ry], i) => { for (const k of [-0.5, 0.5]) card(T.part[(i * 2 + (k > 0 ? 1 : 0)) % 4], H, 1.36, x + Math.cos(ry) * k * H, 0.68, z - Math.sin(ry) * k * H, ry, 1); const s = contact(1, 0.34, H * 1.05, 0.55); s.position.set(x, 0.006, z); s.rotation.z = ry; this.g.add(s); });
-    for (const [x, z, ry] of [[0, -RM, 0], [0, RM, Math.PI], [-RM, 0, Math.PI / 2], [RM, 0, -Math.PI / 2]]) card(once('owall', () => { const t = T.wall; t.repeat.set(2, 1); return t; }), RM * 2, 5.2, x, 2.6, z, ry, 1, { transparent: true, alphaTest: 0.05 });
+    for (const [x, z, ry] of [[0, -RM, 0], [0, RM, Math.PI], [-RM, 0, Math.PI / 2], [RM, 0, -Math.PI / 2]]) (T.wall.repeat.set(2, 1), card)(T.wall, RM * 2, 5.2, x, 2.6, z, ry, 1, { transparent: true, alphaTest: 0.05 });
     const ceil = floorMesh(RM * 2, RM * 2, own(flat({ map: T.ceil, vertexColors: false }))); ceil.rotation.x = Math.PI / 2; ceil.position.y = 5.2; this.g.add(ceil);
     // your replacement, on the big screen
     this.faceC = canvas(512, 288, () => {}); this.faceT = map(this.faceC, { wrap: false }); this.faceT.generateMipmaps = false; this.faceT.minFilter = THREE.LinearFilter; this.faceT.userData.keep = false; this.drawFace(0, 0);

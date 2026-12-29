@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.min.js';
 import { Rig } from './rig.js';
 import { FX, tl } from './fx.js';
 import { makeStage } from './stages.js';
+import { drop } from './kit.js';
 import { STANCES, P, LOOPS, OFF as F, POSE_LEN, mk, lerpPose, sample, strikeFrame, animEnd, gait } from './pose.js';
 const V = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), PI = Math.PI, TAU = PI * 2;
 const near = (a, ref) => a + Math.round((ref - a) / TAU) * TAU;
@@ -78,7 +79,7 @@ export class FighterView {
 export class Director {
   constructor(screen, audio) { this.screen = screen; this.audio = audio; this.scene = null; this.shake = 0; this.pos = new V(0, 1.6, 6); this.look = new V(0, 1, 0); this.mid = new V(); this.flash = 0; this.slow = 1; this.views = []; this.tape = []; this.t = 0; this.rumble = () => {}; }
   load(match) {
-    this.unload(); const s = this.scene = new THREE.Scene(); this.stage = makeStage(match.stage.id); s.add(this.stage.g); s.fog = this.stage.fog; s.background = new THREE.Color(this.stage.bg); s.userData = { wet: this.stage.wet, bloom: this.stage.bloom, tint: this.stage.tint }; this.fx = new FX(s); this.match = match;
+    this.unload(); const id = match.stage.id; if (this.last && this.last !== id) drop(this.last); this.last = id; const s = this.scene = new THREE.Scene(); this.stage = makeStage(id); s.add(this.stage.g); s.fog = this.stage.fog; s.background = new THREE.Color(this.stage.bg); s.userData = { wet: this.stage.wet, bloom: this.stage.bloom, tint: this.stage.tint }; this.fx = new FX(s); this.match = match;
     this.views = match.f.map((f, i) => { const v = new FighterView(s, f, i === 1 && match.f[0].id === match.f[1].id); v.lightDir = this.stage.shadow; return v; }); s.userData.rigs = this.views.map((v) => v.rig); this.tape = []; this.replay = null; this.snap = true;
   }
   unload() { if (!this.scene) return; for (const v of this.views) v.dispose(); this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map.isCanvasTexture && o.material.map !== undefined && !o.material.vertexColors) o.material.map.dispose(); }); this.scene = null; }

@@ -29,7 +29,7 @@ export class Lobby {
   relax(i) { if (this.slots[i]) this.slots[i].on = false; }
   tick(dt) {
     this.t += dt; const asp = this.screen.cam.aspect, port = asp < 1.05, c = this.cam; c.aspect = asp; c.fov = port ? 46 : 30; c.position.set(0, port ? 1.35 : 1.05, port ? 6.6 : 5.3); c.lookAt(0, port ? 0.2 : 0.42, 0); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    const half = Math.tan((c.fov * Math.PI) / 360) * c.position.z * asp, X = port ? clamp(half * 0.5, 0.6, 1.2) : clamp(half * 0.4, 0.85, 1.5);
+    const half = Math.tan((c.fov * Math.PI) / 360) * c.position.z * asp, X = port ? clamp(half * 0.5, 0.6, 1.2) : clamp(half * 0.45, 0.9, 1.6);
     this.slots.forEach((q, i) => {
       const x = i ? X : -X, B = this.beds[i]; B.position.x = x; B.scale.setScalar(port ? 0.55 : 0.76); B.visible = !!q; if (!q) return; q.win += ((q.on ? 1 : 0) - q.win) * 0.14; q.spin *= 0.9;
       const S = STANCES[q.c.stance], b = Math.sin(this.t * 3.4 + i), idle = mk(S); idle[OFF.hip + 1] += b * 0.01; idle[OFF.sh] += b * 0.012; idle[OFF.hd] += b * 0.03;
